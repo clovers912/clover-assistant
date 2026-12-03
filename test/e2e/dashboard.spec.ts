@@ -61,6 +61,25 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
     expect(r.used.some((u) => /Pretendard:(700|bold)/i.test(u))).toBe(true);
   });
 
+  test('호랑이: 열면 꾸벅 → 둥실, 누르면 콩, 올리면 갸웃', async () => {
+    const tiger = full.getByTestId('hello-tiger');
+    const anim = (sel: string) =>
+      full.evaluate((q) => getComputedStyle(document.querySelector(q) as Element).animationName, sel);
+    await expect(tiger).toBeVisible();
+    expect(await anim('[data-testid="hello-tiger"]')).toBe('tiger-float');
+    // 꾸벅 한 번이 끝나면 is-hello 가 빠진다
+    await expect(tiger).not.toHaveClass(/is-hello/, { timeout: 5000 });
+    const w = await tiger.evaluate((el) => el.getBoundingClientRect().width);
+    expect(w).toBeLessThanOrEqual(90);
+    await tiger.click({ force: true }); // 늘 둥실 떠 있어 「멈춘 뒤 누르기」를 기다리지 않는다
+    await expect(tiger).toHaveClass(/is-jump/);
+    expect(await anim('[data-testid="hello-tiger"] img')).toBe('tiger-jump');
+    await expect(tiger).not.toHaveClass(/is-jump/, { timeout: 3000 });
+    await tiger.hover({ force: true });
+    await expect.poll(() => anim('[data-testid="hello-tiger"] img')).toBe('tiger-wiggle');
+    await full.mouse.move(5, 5);
+  });
+
   test('할 일 추가 → 주간 파일 생김 · 체크 → 완료 · 할 일 화면엔 없음', async () => {
     const input = full.getByTestId('weekly-add');
     await input.fill('원고 확정');

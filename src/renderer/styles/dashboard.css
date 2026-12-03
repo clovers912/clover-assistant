@@ -547,12 +547,56 @@
 }
 
 /* 인사 띠의 호랑이(툰 캐릭터) — 띠 위로 살짝 솟게 */
-.hello-tiger {
+.hello-tiger-wrap {
   flex: none;
-  width: 124px;
+  width: 84px;
+  margin: -22px -2px -12px -6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  /* 둥실: 늘 천천히 떠 있다 */
+  animation: tiger-float 3.6s ease-in-out infinite;
+}
+.hello-tiger-wrap:focus-visible { outline: 2px solid var(--clover-deep); outline-offset: 2px; border-radius: 16px; }
+.hello-tiger {
+  display: block;
+  width: 100%;
   height: auto;
-  margin: -34px 0 -18px -8px;
   filter: drop-shadow(0 6px 8px rgba(120, 85, 50, 0.22));
   user-select: none;
   pointer-events: none;
+  transform-origin: 50% 90%;
+}
+/* 갸웃: 마우스를 올리면 고개를 좌우로 */
+.hello-tiger-wrap:hover .hello-tiger { animation: tiger-wiggle 0.9s ease-in-out infinite; }
+/* 콩: 누르면 찌그러졌다 폴짝 */
+.hello-tiger-wrap.is-jump .hello-tiger { animation: tiger-jump 0.7s cubic-bezier(.3, .7, .4, 1); }
+/* 꾸벅: 화면을 열 때 한 번 인사 */
+.hello-tiger-wrap.is-hello .hello-tiger { animation: tiger-bow 1.1s ease-in-out 0.3s 1; }
+
+@keyframes tiger-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes tiger-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-7deg); }
+  75% { transform: rotate(7deg); }
+}
+@keyframes tiger-jump {
+  0% { transform: scale(1, 1); }
+  18% { transform: scale(1.12, 0.86) translateY(4px); }
+  45% { transform: scale(0.94, 1.08) translateY(-18px); }
+  70% { transform: scale(1.05, 0.95) translateY(0); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes tiger-bow {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-12deg) translateY(3px); }
+  55% { transform: rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hello-tiger-wrap,
+  .hello-tiger-wrap .hello-tiger { animation: none !important; }
 }

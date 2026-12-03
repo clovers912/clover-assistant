@@ -50,6 +50,8 @@ export function HelloBand({ today, settings, holidays }: HelloBandProps): ReactE
     return () => clearInterval(t);
   }, [hover, items.length]);
 
+  // 호랑이 모션: 화면을 열면 꾸벅 한 번, 누르면 콩 — 끝나면 둥실(늘)
+  const [tigerMove, setTigerMove] = useState<'hello' | 'jump' | null>('hello');
   const name = settings?.greetingName ?? '';
   const first = greeting.value?.firstToday ?? true;
   const big = greetingLine(now.getHours(), name, first);
@@ -62,7 +64,20 @@ export function HelloBand({ today, settings, holidays }: HelloBandProps): ReactE
     <header className="hello-wrap" data-testid="hello-band">
       <div className="hello">
         {/* 툰의 호랑이(머리에 세잎클로버) — 소유자 요청 2026-12-02. 그림은 툰 그리기 코드로 뽑은 것 */}
-        <img className="hello-tiger" src={tigerPng} alt="" aria-hidden="true" draggable={false} data-testid="hello-tiger" />
+        <button
+          type="button"
+          className={`hello-tiger-wrap${tigerMove ? ` is-${tigerMove}` : ''}`}
+          title="콩!"
+          aria-label="호랑이 쓰다듬기"
+          data-testid="hello-tiger"
+          onClick={() => setTigerMove('jump')}
+          onAnimationEnd={(e) => {
+            // 안쪽 그림의 한 번짜리 모션(꾸벅·콩)이 끝나면 늘 하던 둥실로
+            if (e.target !== e.currentTarget) setTigerMove(null);
+          }}
+        >
+          <img className="hello-tiger" src={tigerPng} alt="" draggable={false} />
+        </button>
         <div className="hello-text">
           <h1 className="hello-big" data-testid="hello-greeting" tabIndex={-1}>
             {big}
