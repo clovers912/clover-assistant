@@ -15,6 +15,7 @@ import { FOCUS_SETUP_VIEW } from '../../src/renderer/api';
 import * as S from '../../src/renderer/lib/setup';
 import type { SetupStatus, VocBoard } from '../../src/shared/types';
 import { FEATURES } from '../../src/shared/edition';
+import { MAIL_SEND_OPTIONAL } from '../../src/shared/fork';
 
 const temps: string[] = [];
 afterEach(() => {
@@ -162,6 +163,14 @@ describe('점검 줄(renderer)', () => {
     expect(S.setupProblemCount(status, board({ state: 'login' }))).toBe(4);
     expect(S.wikiMissing(status)).toBe(true);
     expect(S.claudeProblem(status)).toMatch(/Claude Code/);
+  });
+
+  // 포크: 회신은 그룹웨어에서 보낸다(src/shared/fork.ts MAIL_SEND_OPTIONAL) — 2026-12-03 「설정 옆 1」
+  it.skipIf(!MAIL_SEND_OPTIONAL)('SMTP 가 없어도 고칠 문제로 세지 않는다(「쓰지 않음」)', () => {
+    const status: SetupStatus = { ...OK, mail: { ok: false, problem: '메일 계정이 없습니다' } };
+    const row = S.setupRows(status, null).find((r) => r.key === 'mail');
+    expect(row && [row.tone, row.state]).toEqual(['ok', '쓰지 않음']);
+    expect(S.setupProblemCount(status, null)).toBe(0);
   });
 
   it('환경 변수로 정한 위키·claude 가 없으면 환경 변수를 고치라고 한다', () => {

@@ -493,3 +493,22 @@ describe('메일 → VOC 등록(§6)', () => {
     expect(voc.create).not.toHaveBeenCalled();
   });
 });
+
+describe('saveResults — 여러 개 한 번에 완료(2026-12-03)', () => {
+  it('고른 할 일을 모두 완료로 쓰고, 팀 할 일은 실패로 돌려준다(나머지는 그대로 저장)', async () => {
+    const a = taskByTitle(SEOJIN_TITLE);
+    const b = taskByTitle(HANGYEOL_TITLE);
+    const out = await value<{ done: string[]; failed: { taskId: string }[] }>(IPC.saveResults, { taskIds: [a.id, 't:9', b.id] });
+    expect(out.done).toEqual([a.id, b.id]);
+    expect(out.failed.map((f) => f.taskId)).toEqual(['t:9']);
+    const ids = snapshots.current().tasks.map((t) => t.id);
+    expect(ids).not.toContain(a.id);
+    expect(ids).not.toContain(b.id);
+    expect(queue.list()).toEqual([]);
+  });
+
+  it('빈 목록·너무 많은 목록은 거부한다', async () => {
+    expect((await call(IPC.saveResults, { taskIds: [] })).ok).toBe(false);
+    expect((await call(IPC.saveResults, { taskIds: Array.from({ length: 201 }, (_, i) => `x${i}`) })).ok).toBe(false);
+  });
+});

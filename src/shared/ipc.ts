@@ -95,6 +95,7 @@ export const IPC = {
   quit: 'radar:quit',
   // 2단계
   saveResult: 'radar:saveResult',
+  saveResults: 'radar:saveResults',
   getQueue: 'radar:getQueue',
   removeQueueItem: 'radar:removeQueueItem',
   queue: 'radar:queue', // main → renderer 이벤트

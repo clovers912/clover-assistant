@@ -102,7 +102,7 @@ import { MineService, mineDataDir } from './mine/service';
 import { SERVER_FLAGS_FILE, ServerFlagsReader } from './mail/serverFlags';
 import { MAIL_KEY_RE } from './wiki/checkbox';
 import { MIRROR_REL, mirrorRange, renderMirror, writeMirror } from './calendar/mirror';
-import { CALENDAR_ENABLED } from '../shared/fork';
+import { AUTO_REPLY_DONE_ENABLED, CALENDAR_ENABLED } from '../shared/fork';
 import { DashboardStore, FORK_SEED } from './dashboard/store';
 import { launchTool } from './dashboard/tools';
 import { TOOL_EXTS } from '../shared/dashboard';
@@ -125,6 +125,7 @@ import { ImportTokens, buildDiagnostics } from './settings/info';
 import { probeHttp } from './settings/tests';
 import { MailSettingsStore, SentLog } from './mail/stores';
 import { MailboxService } from './mail/mailbox';
+import { AutoRepliedStore } from './mail/replied';
 import { MailCollector } from './mail/collector';
 import { MailAnalyzer } from './ai/mailAnalysis';
 import { cancelReplyDraft } from './replyDraft';
@@ -517,6 +518,18 @@ function start(): void {
     mailbox?.relink();
   }
   let mailbox: MailboxService | null = null;
+  // 답장한 「회신:」 할 일 자동 완료(2026-12-03) — registerIpc 뒤에 손잡이가 들어온다. 메일함이 바뀔 때마다 3초 모아 한 번
+  let autoCompleteReplied: (() => Promise<number>) | null = null;
+  let autoReplyTimer: NodeJS.Timeout | null = null;
+  const scheduleAutoReply = (): void => {
+    if (!autoCompleteReplied || autoReplyTimer) return;
+    autoReplyTimer = setTimeout(() => {
+      autoReplyTimer = null;
+      void autoCompleteReplied?.().then((n) => {
+        if (n > 0) console.log(`${LOG} 답장한 회신 할 일 ${n}건 자동 완료`);
+      });
+    }, 3_000);
+  };
 
   /** 메일 분석기(2.16) — 아래에서 만든다. 목록 칩(회신 필요 추정)용 */
   let mailAnalyzerRef: MailAnalyzer | null = null;
@@ -541,6 +554,7 @@ function start(): void {
     sent: () => sentLog().list(),
     onSummary: (summary) => {
       broadcastMailbox(summary);
+      scheduleAutoReply();
       // 2.14 §3-4: 메일이 지워지거나 격리되면 반영 대기 화면의 「이번 반영에서 빠집니다」를 바로 고친다
       reflect.refreshBlocked();
     },
@@ -2120,7 +2134,8 @@ function start(): void {
         },
       });
 
-      registerIpc({
+      const ipcHandle = registerIpc({
+        ...(AUTO_REPLY_DONE_ENABLED ? { autoReplied: AutoRepliedStore.at(dataDir) } : {}),
         wikiRoot: config.wikiRoot,
         snapshots,
         windows: windowControl,
@@ -2299,6 +2314,9 @@ function start(): void {
       if (FEATURES.voc) vocService.start();
       // 메일함: 지난 색인 캐시로 바로 보이고 증분 색인·raw/mail 감시·10분마다 다시 확인을 시작한다
       void mailbox?.start();
+      // 답장한 「회신:」 할 일 자동 완료 — 메일함 요약이 올 때마다(첫 색인 포함)
+      autoCompleteReplied = ipcHandle.autoCompleteReplied;
+      scheduleAutoReply();
       // 메일 수집(2.15): 30초 뒤 첫 회, 그다음 설정의 받는 주기마다
       mailCollector.start();
       // 메일 분석(2.16): 1분 뒤 최근 메일부터(로컬 LLM 이 설정·시험됐을 때만)

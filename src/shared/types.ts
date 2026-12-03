@@ -175,6 +175,20 @@ export interface SaveResultInput {
   reflect: boolean;
 }
 
+/** 여러 할 일을 한 번에 완료(2026-12-03 — 처리한 메일 할 일 정리). 개인 위키 할 일만 · 반영 대기열에는 넣지 않는다 */
+export interface SaveResultsInput {
+  taskIds: string[];
+  /** 처리 내용(모든 항목에 같은 메모). 비우면 메모 없음 */
+  note?: string;
+}
+
+export interface SaveResultsOutput {
+  /** 완료로 저장한 할 일 id */
+  done: string[];
+  /** 저장하지 못한 할 일과 이유(나머지는 그대로 저장한다) */
+  failed: { taskId: string; message: string }[];
+}
+
 /** 처리 결과 저장 결과 — sync_todo.py 의 반환값과 같은 뜻의 필드 + 레이더 추가분 */
 export interface SaveResultOutput {
   date: string;
@@ -1804,6 +1818,8 @@ export interface RadarAPI {
   // ---- 2단계
   /** 처리 결과를 위키(할 일 줄·메모 파일)에 바로 쓴다. 저장 후 스냅샷을 새로 만들어 방송한다 */
   saveResult(input: SaveResultInput): Promise<SaveResultOutput>;
+  /** 여러 할 일을 한 번에 완료로 저장한다(한 건씩 차례로 — 일부가 실패해도 나머지는 저장) */
+  saveResults(input: SaveResultsInput): Promise<SaveResultsOutput>;
   getQueue(): Promise<QueueItem[]>;
   removeQueueItem(id: string): Promise<QueueItem[]>;
   /** 대기열이 바뀔 때마다(추가·삭제·반영 완료) */

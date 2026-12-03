@@ -25,6 +25,8 @@ export interface TaskListProps {
   emptyText?: string;
   /** 기타 줄 묶음의 id(한 화면에 목록이 둘일 때 겹치지 않게) */
   idPrefix?: string;
+  /** 정리 모드(여러 개 골라 한 번에 완료 — 2026-12-03). 고를 수 없는 줄(팀·VOC)은 상자가 없다 */
+  pick?: { ids: ReadonlySet<string>; can: (task: Task) => boolean; onToggle: (task: Task) => void };
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -40,7 +42,20 @@ export function TaskList(props: TaskListProps): ReactElement {
   const renderRows = (bucket: Bucket, tasks: Task[], id?: string): ReactElement => (
     <ul className="rows" id={id}>
       {tasks.map((task, i) => (
-        <li key={`${task.id}@${i}`}>
+        <li key={`${task.id}@${i}`} className={cls(props.pick && 'is-pickable')}>
+          {props.pick &&
+            (props.pick.can(task) ? (
+              <input
+                type="checkbox"
+                className="task-pick"
+                data-testid="task-pick"
+                aria-label={`정리할 할 일로 고르기: ${task.title}`}
+                checked={props.pick.ids.has(task.id)}
+                onChange={() => props.pick?.onToggle(task)}
+              />
+            ) : (
+              <span className="task-pick-none" aria-hidden="true" />
+            ))}
           <TaskRow
             task={task}
             today={today}

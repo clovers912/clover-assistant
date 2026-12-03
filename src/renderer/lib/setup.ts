@@ -1,6 +1,7 @@
 // 설정 › 점검(2.7단계 명세 §4, 2.9단계에서 「환경 점검」 → 「설정」): main 이 준 SetupStatus 와 VOC 보드를 화면의 점검 줄로 바꾼다.
 // 내비의 쓸 수 없는 메뉴 이유(2.9단계 §1)도 여기서 정한다. 순수 함수만.
 import { FEATURES } from '../../shared/edition';
+import { MAIL_SEND_OPTIONAL } from '../../shared/fork';
 import type { SetupLine, SetupStatus, VocBoard } from '../../shared/types';
 import { textOf } from './tasks';
 
@@ -167,8 +168,18 @@ function claudeRow(s: SetupStatus): SetupRow {
   };
 }
 
-function mailRow(s: SetupStatus): SetupRow {
+function mailRow(s: SetupStatus, optional: boolean = MAIL_SEND_OPTIONAL): SetupRow {
   if (s.mail.ok) return { key: 'mail', title: '메일 계정(SMTP)', tone: 'ok', state: '사용 가능', detail: '메일 할 일에 회신을 보냅니다.' };
+  // 이 PC 는 회신을 그룹웨어에서 보낸다(src/shared/fork.ts) — 고칠 문제로 세지 않는다(설정 옆 숫자·탭 점 없음)
+  if (optional) {
+    return {
+      key: 'mail',
+      title: '메일 계정(SMTP)',
+      tone: 'ok',
+      state: '쓰지 않음',
+      detail: '회신은 그룹웨어에서 보냅니다. 클로버에서 보내려면 설정 › 메일 보내기에 계정을 넣으세요.',
+    };
+  }
   return {
     key: 'mail',
     title: '메일 계정(SMTP)',

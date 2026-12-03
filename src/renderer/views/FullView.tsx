@@ -763,6 +763,48 @@ function Workspace({
 }: WorkspaceProps): ReactElement {
   const { week, tasks } = snapshot;
   const groups = useMemo(() => groupByBucket(tasks), [tasks]);
+  // 정리 모드(2026-12-03 — 처리한 메일 할 일을 여러 개 골라 한 번에 완료)
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const canPick = useCallback((t: Task) => !isTeamTask(t) && t.source !== 'voc', []);
+  // 목록에서 빠진(완료 등) 항목은 고른 것에서도 뺀다
+  const livePicked = useMemo(() => new Set([...picked].filter((id) => tasks.some((t) => t.id === id))), [picked, tasks]);
+  const mailIds = useMemo(() => tasks.filter((t) => canPick(t) && !!t.mail).map((t) => t.id), [tasks, canPick]);
+  const togglePick = useCallback((t: Task) => {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(t.id)) next.delete(t.id);
+      else next.add(t.id);
+      return next;
+    });
+  }, []);
+  const stopPicking = useCallback(() => {
+    setPicking(false);
+    setPicked(new Set());
+  }, []);
+  const completePicked = useCallback(async () => {
+    const ids = [...livePicked];
+    if (ids.length === 0 || bulkSaving) return;
+    const api = getRadar();
+    setBulkSaving(true);
+    try {
+      if (!api || typeof api.saveResults !== 'function') throw new Error('이 앱 연결에는 여러 개 정리 기능이 없습니다. 앱을 새 버전으로 다시 빌드해 주세요.');
+      const out = await api.saveResults({ taskIds: ids });
+      forms.pushNotice((id) => ({
+        id,
+        tone: out.failed.length ? 'warn' : 'ok',
+        title: `할 일 ${out.done.length}개를 완료로 정리했습니다` + (out.failed.length ? ` · ${out.failed.length}개는 못 했습니다` : ''),
+        lines: out.failed.slice(0, 5).map((f) => ({ text: `${tasks.find((t) => t.id === f.taskId)?.title ?? f.taskId} — ${f.message}`, warn: true })),
+      }));
+      if (out.failed.length === 0) stopPicking();
+      else setPicked(new Set(out.failed.map((f) => f.taskId)));
+    } catch (err) {
+      forms.pushNotice((id) => ({ id, tone: 'error', title: '정리하지 못했습니다', lines: [{ text: errorText(err), warn: true }] }));
+    } finally {
+      setBulkSaving(false);
+    }
+  }, [livePicked, bulkSaving, forms, tasks, stopPicking]);
   const ordered = useMemo(() => BUCKETS.flatMap((b) => groups[b]), [groups]);
 
   const foundIndex = selection.id ? ordered.findIndex((t) => t.id === selection.id) : -1;
@@ -965,7 +1007,43 @@ function Workspace({
           <div className="section-head">
             <h2 className="fv-list-title">이번 주 할 일</h2>
             <BreakNote week={week} />
+            {!picking && tasks.some(canPick) && (
+              <button type="button" className="btn btn--ghost btn--sm fv-pick-start" data-testid="pick-start" onClick={() => setPicking(true)}>
+                정리
+              </button>
+            )}
           </div>
+          {picking && (
+            <div className="fv-pick-bar" data-testid="pick-bar" role="toolbar" aria-label="여러 개 정리">
+              <span className="fv-pick-count" data-testid="pick-count">{livePicked.size}개 고름</span>
+              {mailIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  data-testid="pick-mail"
+                  onClick={() => setPicked(new Set(mailIds))}
+                >
+                  메일 할 일 모두({mailIds.length})
+                </button>
+              )}
+              <button type="button" className="btn btn--ghost btn--sm" data-testid="pick-none" disabled={livePicked.size === 0} onClick={() => setPicked(new Set())}>
+                고른 것 풀기
+              </button>
+              <span className="fv-pick-gap" />
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                data-testid="pick-done"
+                disabled={livePicked.size === 0 || bulkSaving}
+                onClick={() => void completePicked()}
+              >
+                {bulkSaving ? '정리 중…' : `완료로 정리(${livePicked.size})`}
+              </button>
+              <button type="button" className="btn btn--ghost btn--sm" data-testid="pick-cancel" onClick={stopPicking}>
+                취소
+              </button>
+            </div>
+          )}
           <WeekTrack week={week} variant="full" />
         </div>
         <TaskList
@@ -979,6 +1057,7 @@ function Workspace({
           onSelect={select}
           registerRow={registerRow}
           mixed={mixed}
+          {...(picking ? { pick: { ids: livePicked, can: canPick, onToggle: togglePick } } : {})}
         />
       </section>
       <TaskDetail

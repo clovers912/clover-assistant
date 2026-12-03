@@ -52,6 +52,7 @@ import type {
   ReplyDraftInput,
   SaveResultInput,
   SaveResultOutput,
+  SaveResultsOutput,
   SaveTeamTaskInput,
   SaveTeamTaskOutput,
   SendReplyInput,
@@ -478,6 +479,12 @@ const api: RadarAPI = {
 
   // ---- 2단계
   saveResult: (input) => invoke<SaveResultOutput>(IPC.saveResult, pickSaveInput(input)),
+
+  saveResults: (input) =>
+    invoke<SaveResultsOutput>(IPC.saveResults, {
+      taskIds: Array.isArray(input?.taskIds) ? [...input.taskIds] : [],
+      ...(typeof input?.note === 'string' ? { note: input.note } : {}),
+    }),
 
   getQueue: () => invoke<QueueItem[]>(IPC.getQueue),
 

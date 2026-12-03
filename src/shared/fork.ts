@@ -28,3 +28,15 @@ export const WIKI_MENU_OFF = '위키 반영은 쓰지 않습니다(이 PC 설정
 export function requireWikiMenuEnabled(enabled: boolean = WIKI_MENU_ENABLED): void {
   if (!enabled) throw new Error(WIKI_MENU_OFF);
 }
+
+/**
+ * 답장한 「회신:」 할 일 자동 완료. 소유자 결정 2026-12-03(「자동+손으로」): 보낸편지함에 그 메일의 답장(내 사본)이 있으면
+ * 할 일을 완료로 저장한다(메모 「보낸편지함에 답장이 있어 자동 완료」). 되돌리기한 할 일은 다시 닫지 않는다.
+ */
+export const AUTO_REPLY_DONE_ENABLED = true;
+
+/**
+ * 메일 보내기(SMTP)를 쓰지 않는 PC. 소유자 결정 2026-12-03(「선택 항목으로」): 회신은 그룹웨어에서 직접 보내므로
+ * SMTP 미설정을 「고칠 문제」로 세지 않는다(설정 옆 숫자·점검 경고에서 뺀다). 점검 화면에는 「쓰지 않음」으로 남는다.
+ */
+export const MAIL_SEND_OPTIONAL = true;

@@ -38,6 +38,8 @@ import type {
   ReplyDraftInput,
   ReplySender,
   SaveResultInput,
+  SaveResultsInput,
+  SaveResultsOutput,
   SaveResultOutput,
   SaveTeamTaskInput,
   SaveTeamTaskOutput,
@@ -148,6 +150,7 @@ import {
 import { sendRawMessage } from './mail/smtp';
 import { DEFAULT_MAIL_SETTINGS, type MailSettingsStore, type SentLog } from './mail/stores';
 import { buildDraftPrompt, buildMailDraftPrompt, cancelReplyDraft, runReplyDraft } from './replyDraft';
+import { repliedTasks } from './mail/replied';
 import type { MailboxService, MailWikiPending } from './mail/mailbox';
 import { heldLogLine, nothingToSendMessage, queueMailForWiki, resolveMailItems, wikiPendingOf, withBlocked } from './mail/mailWiki';
 import {
@@ -512,6 +515,21 @@ function optionalText(value: unknown, what: string, maxLength: number): string {
   const text = value.replace(/\r\n?/g, '\n');
   if (/[\u0000-\u0008\u000b-\u001f\u007f]/.test(text)) throw new Error(`${what}에 쓸 수 없는 제어 문자가 있습니다`);
   return text;
+}
+
+/** 한 번에 완료할 수 있는 할 일 수 */
+export const SAVE_RESULTS_MAX = 200;
+/** 자동 완료 메모(할 일 로그에 남는다) */
+export const AUTO_REPLIED_NOTE = '보낸편지함에 답장이 있어 자동 완료(클로버)';
+
+function requireSaveResultsInput(value: unknown): SaveResultsInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('잘못된 요청입니다: 입력이 객체가 아닙니다');
+  const v = value as Record<string, unknown>;
+  if (!Array.isArray(v.taskIds) || v.taskIds.length === 0) throw new Error('잘못된 요청입니다: 고른 할 일이 없습니다');
+  if (v.taskIds.length > SAVE_RESULTS_MAX) throw new Error(`한 번에 ${SAVE_RESULTS_MAX}개까지 정리할 수 있습니다`);
+  const taskIds = [...new Set(v.taskIds.map((id) => requireString(id, 'taskId', MAX_TASK_ID_LENGTH)))];
+  const note = optionalText(v.note, '처리 내용', MAX_NOTE_LENGTH).trim();
+  return note ? { taskIds, note } : { taskIds };
 }
 
 function requireDraftInput(value: unknown): ReplyDraftInput {
@@ -934,6 +952,8 @@ export interface IpcDeps {
   // ---- 2.10단계
   /** 메일함(raw/mail 색인·상태). 없으면 그 채널은 등록하지 않는다(시험용) */
   mailbox?: MailboxService;
+  /** 「회신:」 자동 완료 기억(2026-12-03). 없으면 자동 완료를 하지 않는다 */
+  autoReplied?: { has(key: MailKey): boolean; add(keys: readonly MailKey[]): void };
   // ---- 3a단계
   /** 위키 검색·미리보기·변경 피드. 없으면 그 채널은 등록하지 않는다(시험용) */
   wikiDocs?: WikiDocsService;
@@ -1173,7 +1193,13 @@ function queueItemOf(task: Task, input: SaveResultInput, extra: SaveExtra = {}):
 
 
 /** IPC 핸들러를 모두 등록한다. 창을 만들기 전에 한 번 부른다. */
-export function registerIpc(deps: IpcDeps): void {
+/** registerIpc 가 main 에 돌려주는 손잡이 */
+export interface IpcHandle {
+  /** 답장을 이미 보낸 「회신:」 할 일을 완료로 저장한다(저장 차례에 끼워). 완료한 수 */
+  autoCompleteReplied(): Promise<number>;
+}
+
+export function registerIpc(deps: IpcDeps): IpcHandle {
   const { wikiRoot, snapshots, windows } = deps;
   /** 그 메일이 있는 기준 폴더(2.15 — 메일 보관소 또는 옛 메일 자리, 없으면 위키 루트) */
   const mailBaseOf = (rel: string): string => deps.mailBaseOf?.(rel) ?? wikiRoot;
@@ -1544,6 +1570,58 @@ export function registerIpc(deps: IpcDeps): void {
     if (input.taskId.startsWith('t:')) throw new Error(TEAM_TASK_SAVE_REFUSED);
     return serialSave(() => replySaver.save(input));
   });
+
+  /** 여러 건 완료 — 한 건씩 saveResult(반영 대기열 없이). serialSave 안에서만 부른다 */
+  function saveMany(taskIds: readonly string[], note?: string): SaveResultsOutput {
+    const out: SaveResultsOutput = { done: [], failed: [] };
+    for (const taskId of taskIds) {
+      if (taskId.startsWith('t:')) {
+        out.failed.push({ taskId, message: TEAM_TASK_SAVE_REFUSED });
+        continue;
+      }
+      try {
+        saveResult({ taskId, status: 'done', reflect: false, ...(note ? { note } : {}) });
+        out.done.push(taskId);
+      } catch (err) {
+        out.failed.push({ taskId, message: describeError(err) });
+      }
+    }
+    if (out.done.length) console.log(`${LOG} 여러 건 완료: ${out.done.length}건` + (out.failed.length ? ` · 실패 ${out.failed.length}건` : ''));
+    return out;
+  }
+
+  handle(IPC.saveResults, (_event, raw): Promise<SaveResultsOutput> => {
+    refuseIfWikiNone();
+    const input = requireSaveResultsInput(raw);
+    return serialSave(() => saveMany(input.taskIds, input.note));
+  });
+
+  /** 답장한 「회신:」 할 일 자동 완료(2026-12-03). 위키가 없거나 메일함·기억이 없으면 0 */
+  let autoRunning = false;
+  async function autoCompleteReplied(): Promise<number> {
+    const mailbox = deps.mailbox;
+    const memory = deps.autoReplied;
+    if (!mailbox || !memory || autoRunning) return 0;
+    autoRunning = true;
+    try {
+      return await serialSave(() => {
+        if (deps.wikiNone || snapshots.current().personalMissing) return 0;
+        const found = repliedTasks(snapshots.current().tasks, mailbox, (k) => memory.has(k));
+        if (found.length === 0) return 0;
+        const res = saveMany(found.map((f) => f.taskId), AUTO_REPLIED_NOTE);
+        const doneSet = new Set(res.done);
+        // 저장한 것만 기억 — 실패한 건 다음 확인 때 다시 본다
+        memory.add(found.filter((f) => doneSet.has(f.taskId)).map((f) => f.mailKey));
+        for (const f of res.failed) console.warn(`${LOG} 자동 완료 실패: ${f.taskId} — ${f.message}`);
+        return res.done.length;
+      });
+    } catch (err) {
+      console.warn(`${LOG} 회신 자동 완료를 하지 못했습니다:`, describeError(err));
+      return 0;
+    } finally {
+      autoRunning = false;
+    }
+  }
 
   // ---- 2단계: 반영 대기열 ----------------------------------------------------
 
@@ -2326,6 +2404,8 @@ export function registerIpc(deps: IpcDeps): void {
       throw new Error(`브라우저를 열지 못했습니다: ${describeError(err)}`);
     }
   });
+
+  return { autoCompleteReplied };
 }
 
 /**

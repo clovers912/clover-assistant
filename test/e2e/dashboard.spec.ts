@@ -80,6 +80,25 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
     await full.mouse.move(5, 5);
   });
 
+  test('할 일 정리: 두 개 골라 한 번에 완료 → 목록에서 빠지고 위키에 완료로', async () => {
+    await full.getByTestId('nav-tasks').click();
+    await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'tasks');
+    await full.getByTestId('pick-start').click();
+    await expect(full.getByTestId('pick-bar')).toBeVisible();
+    const boxes = full.getByTestId('task-pick');
+    // 고른 두 줄의 할 일 id(같은 할 일이 두 묶음에 보일 수 있어 줄 수 대신 id 로 본다)
+    const idOf = (i: number) => boxes.nth(i).locator('xpath=..').getByTestId('task-row').getAttribute('data-task-id');
+    const picked = [await idOf(0), await idOf(1)];
+    await boxes.nth(0).check();
+    await boxes.nth(1).check();
+    await expect(full.getByTestId('pick-count')).toHaveText('2개 고름');
+    await full.getByTestId('pick-done').click();
+    await expect(full.getByTestId('save-notice')).toContainText('2개를 완료로 정리');
+    await expect(full.getByTestId('pick-bar')).toHaveCount(0);
+    for (const id of picked) await expect(full.locator(`[data-testid="task-row"][data-task-id="${id}"]`)).toHaveCount(0);
+    await full.getByTestId('nav-calendar').click();
+  });
+
   test('할 일 추가 → 주간 파일 생김 · 체크 → 완료 · 할 일 화면엔 없음', async () => {
     const input = full.getByTestId('weekly-add');
     await input.fill('원고 확정');

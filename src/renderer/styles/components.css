@@ -1017,3 +1017,22 @@
   border-color: var(--line-strong);
   color: var(--text-2);
 }
+
+/* 할 일 정리 모드(2026-12-03 — 여러 개 골라 한 번에 완료) */
+.fv-pick-start { margin-left: auto; align-self: center; }
+.fv-pick-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(120, 85, 50, 0.06));
+}
+.fv-pick-count { font-weight: 600; font-size: var(--fs-13); margin-right: 4px; }
+.fv-pick-gap { flex: 1; }
+.rows > li.is-pickable { display: flex; align-items: center; gap: 8px; }
+.rows > li.is-pickable > :last-child { flex: 1; min-width: 0; }
+.task-pick { width: 18px; height: 18px; flex: none; accent-color: var(--clover-deep, #3f8f5a); cursor: pointer; }
+.task-pick-none { width: 18px; flex: none; }
