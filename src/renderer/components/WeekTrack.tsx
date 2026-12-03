@@ -2,6 +2,7 @@
 import type { ReactElement } from 'react';
 import type { WeekDay, WeekInfo } from '../../shared/types';
 import { cls } from '../lib/cls';
+import { CloverLeaves } from './CloverLeaves';
 import { formatLongDate, formatTrackLabel, yearOf } from '../lib/date';
 
 /** 점을 이 개수까지 그리고, 넘으면 점 하나 + 숫자로 줄인다(칸 폭이 45px 안팎이라). */
@@ -46,10 +47,11 @@ export function shortHolidayName(name: string | undefined): string {
   return SHORT_HOLIDAY_NAMES[t] ?? (t || '휴일');
 }
 
-function DayCell({ day, refYear }: { day: WeekDay; refYear?: number }): ReactElement {
+function DayCell({ day, refYear, events }: { day: WeekDay; refYear?: number; events?: number }): ReactElement {
   const spoken = [formatLongDate(day.date, refYear)];
   if (day.isToday) spoken.push('오늘');
   if (day.isHoliday) spoken.push(day.holidayName ?? '공휴일');
+  if (events !== undefined) spoken.push(events > 0 ? `일정 ${events}개` : '일정 없음');
   spoken.push(day.dueCount > 0 ? `기한 ${day.dueCount}건` : '기한 없음');
   return (
     <div
@@ -59,13 +61,15 @@ function DayCell({ day, refYear }: { day: WeekDay; refYear?: number }): ReactEle
       data-holiday={String(day.isHoliday)}
       data-today={String(day.isToday)}
       // 칸이 좁아 이름을 줄이거나 말줄임하므로 마우스로도 전체 이름을 볼 수 있게 한다(다른 축약 글과 같은 관례).
-      title={day.isHoliday ? spoken.join(', ') : undefined}
+      title={day.isHoliday || (events ?? 0) > 0 ? spoken.join(', ') : undefined}
+      data-events={events}
     >
       {day.isHoliday && (
         <span className="track-holiday" aria-hidden="true">
           {shortHolidayName(day.holidayName)}
         </span>
       )}
+      {events !== undefined && <CloverLeaves count={events} />}
       <Dots count={day.dueCount} tone={day.isPast ? 'muted' : 'amber'} />
       <span className="sr-only">{spoken.join(', ')}</span>
     </div>
@@ -75,9 +79,11 @@ function DayCell({ day, refYear }: { day: WeekDay; refYear?: number }): ReactEle
 export interface WeekTrackProps {
   week: WeekInfo;
   variant: 'sidebar' | 'full';
+  /** 날짜별 일정 수(달력이 있을 때만 — 칸에 클로버 잎으로). 없으면 그리지 않는다 */
+  events?: Readonly<Record<string, number>>;
 }
 
-export function WeekTrack({ week, variant }: WeekTrackProps): ReactElement {
+export function WeekTrack({ week, variant, events }: WeekTrackProps): ReactElement {
   const refYear = yearOf(week.today);
   if (week.days.length === 0) {
     return (
@@ -87,7 +93,7 @@ export function WeekTrack({ week, variant }: WeekTrackProps): ReactElement {
     );
   }
   return (
-    <div className={`track track--${variant}`} data-testid="week-track" role="group" aria-label="이번 주 기한 분포">
+    <div className={`track track--${variant}`} data-testid="week-track" role="group" aria-label={events ? '이번 주 일정·기한 분포' : '이번 주 기한 분포'}>
       <div className="track-cells">
         <div
           className={cls('track-cell', 'track-cell--overdue', week.overdueCount === 0 && 'is-empty')}
@@ -98,7 +104,7 @@ export function WeekTrack({ week, variant }: WeekTrackProps): ReactElement {
           <span className="sr-only">기한 지난 할 일 {week.overdueCount}건</span>
         </div>
         {week.days.map((day) => (
-          <DayCell key={day.date} day={day} refYear={refYear} />
+          <DayCell key={day.date} day={day} refYear={refYear} {...(events ? { events: events[day.date] ?? 0 } : {})} />
         ))}
       </div>
       <div className="track-labels" aria-hidden="true">

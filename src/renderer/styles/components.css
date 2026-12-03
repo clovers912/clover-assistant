@@ -1036,3 +1036,18 @@
 .rows > li.is-pickable > :last-child { flex: 1; min-width: 0; }
 .task-pick { width: 18px; height: 18px; flex: none; accent-color: var(--clover-deep, #3f8f5a); cursor: pointer; }
 .task-pick-none { width: 18px; flex: none; }
+
+/* 주간 칸의 클로버 잎 = 그날 일정 수(2026-12-03). 기한 점은 칸 아래쪽에 겹쳐 둔다 */
+.clover-leaves { position: relative; display: inline-flex; align-items: center; line-height: 0; }
+.clover-leaves svg { display: block; filter: drop-shadow(0 1px 1px rgba(79, 154, 115, 0.25)); }
+.clover-leaves-num {
+  position: absolute;
+  right: -10px;
+  top: -4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #3f7f5c;
+}
+.track-cell:has(.clover-leaves) .dots { position: absolute; bottom: 2px; right: 4px; }
+.track-cell.is-past .clover-leaves { opacity: 0.55; }
