@@ -239,6 +239,9 @@ describe('선택 다시 잡기', () => {
   it('목록 질의 열쇠: 같은 질의면 같다', () => {
     expect(mailListKey({ filter: 'all' })).toBe(mailListKey({ filter: 'all', folder: null, query: '', includeMuted: false }));
     expect(mailListKey({ filter: 'unread' })).not.toBe(mailListKey({ filter: 'all' }));
+    // 하위 메일함 포함은 폴더가 있을 때만 다른 질의
+    expect(mailListKey({ filter: 'unread', folder: '도입', subfolders: true })).not.toBe(mailListKey({ filter: 'unread', folder: '도입' }));
+    expect(mailListKey({ filter: 'all', subfolders: true })).toBe(mailListKey({ filter: 'all' }));
   });
 });
 
@@ -328,6 +331,11 @@ describe('응답 다듬기', () => {
   it('요약·쪽: 모양이 틀리면 버리거나 기본값', () => {
     expect(normalizeSummary(null)).toBeNull();
     expect(normalizeSummary({ state: 'weird' })).toBeNull();
+    // 메일 현황 중분류 — 이름 없는 묶음은 버리고 수는 0 이상으로
+    expect(normalizeSummary({ state: 'ready', groups: [{ name: '도입', count: 3, unread: 1 }, { count: 2 }, 'x', { name: '제휴', count: -1, unread: 'a' }] })?.groups).toEqual([
+      { name: '도입', count: 3, unread: 1 },
+      { name: '제휴', count: 0, unread: 0 },
+    ]);
     const s = normalizeSummary({ state: 'ready', total: 3, unread: -1, replyNeeded: 'x', revision: 2, top: [{ id: 'bad' }, row()] });
     expect(s).toMatchObject({ state: 'ready', total: 3, unread: 0, replyNeeded: 0, revision: 2 });
     expect(s?.top).toHaveLength(1);

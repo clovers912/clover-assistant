@@ -1,7 +1,7 @@
 // 설정 › 점검(2.7단계 명세 §4, 2.9단계에서 「환경 점검」 → 「설정」): main 이 준 SetupStatus 와 VOC 보드를 화면의 점검 줄로 바꾼다.
 // 내비의 쓸 수 없는 메뉴 이유(2.9단계 §1)도 여기서 정한다. 순수 함수만.
 import { FEATURES } from '../../shared/edition';
-import { MAIL_SEND_OPTIONAL } from '../../shared/fork';
+import { MAIL_RECEIVE_OPTIONAL, MAIL_SEND_OPTIONAL } from '../../shared/fork';
 import type { SetupLine, SetupStatus, VocBoard } from '../../shared/types';
 import { textOf } from './tasks';
 
@@ -257,8 +257,18 @@ const LINE_STATE = {
 } as const;
 
 /** 2.13단계 줄(main 의 SetupLine) → 점검 줄 */
-function lineRow(key: keyof typeof LINE_TITLE, line: SetupLine | undefined): SetupRow | null {
+function lineRow(key: keyof typeof LINE_TITLE, line: SetupLine | undefined, mailInOptional: boolean = MAIL_RECEIVE_OPTIONAL): SetupRow | null {
   if (!line) return null;
+  // 이 PC 는 메일을 수집기(IMAP)로 받는다(src/shared/fork.ts) — POP3 미설정은 고칠 문제가 아니다(탭 점 없음)
+  if (key === 'mailIn' && mailInOptional && line.state !== 'ok') {
+    return {
+      key,
+      title: LINE_TITLE[key],
+      tone: 'ok',
+      state: '쓰지 않음',
+      detail: '메일은 메일 수집기(IMAP)가 받습니다. POP3 로 받으려면 설정 › 메일 받기에 계정을 넣으세요.',
+    };
+  }
   const effect = key === 'ai' && line.state === 'off' ? '회신 초안 만들기(로컬 LLM)' : undefined;
   return {
     key,

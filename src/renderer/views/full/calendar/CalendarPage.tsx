@@ -17,8 +17,7 @@ import { CALENDAR_KINDS, CALENDAR_LABEL, type CalendarView } from '../../../../s
 import { IconSettings } from '../../../components/Icons';
 import { useCalendar } from '../../../hooks/useCalendar';
 import { buildMonthGrid, monthOf, shiftMonth } from '../../../lib/calendarGrid';
-import { useMine } from '../../../hooks/useMine';
-import { MinePanel } from './MinePanel';
+import { MailGroupsPanel } from './MailGroupsPanel';
 import { MonthGrid } from './MonthGrid';
 
 /** 칸 하나에 보이는 일정 수 — 넘치면 「+N」 */
@@ -57,16 +56,15 @@ function monthTitle(month: string): string {
 export interface CalendarPageProps {
   today: string;
   onOpenSettings: () => void;
-  /** 메일 화면에서 그 메일 열기(메일함 키) */
-  onOpenMail: (mailKey: string) => void;
+  /** 메일 화면을 안 읽음 필터로 열기(folder = 중분류, null 이면 전체) */
+  onOpenUnread: (folder: string | null) => void;
 }
 
-export function CalendarPage({ today, onOpenSettings, onOpenMail }: CalendarPageProps): ReactElement {
+export function CalendarPage({ today, onOpenSettings, onOpenUnread }: CalendarPageProps): ReactElement {
   // 사람이 ‹ › 로 고른 달. 고르지 않았으면(null) 오늘의 달을 따른다 — 스냅샷이 늦게 와 오늘이 바뀌어도(시험 시계·자정) 맞는 달
   const [chosen, setChosen] = useState<string | null>(null);
   const month = chosen ?? monthOf(today);
   const { view, error } = useCalendar(month);
-  const mine = useMine();
   const dash = useDashboardPiece<DashboardSettings>('dashboard', (api) => api.getDashboard?.());
   const showWork = dash.value?.show.work ?? true;
   const showPersonal = dash.value?.show.personal ?? true;
@@ -166,7 +164,7 @@ export function CalendarPage({ today, onOpenSettings, onOpenMail }: CalendarPage
       {/* 오른쪽 열: 주간 할 일 · 메일 현황(설계 §5.1) */}
       <div className="cal-side" data-testid="cal-side">
         <WeeklyPanel monday={selMonday} thisMonday={thisMonday} onThisWeek={() => setPickedMonday(null)} />
-        <MinePanel mine={mine} onOpenMail={onOpenMail} />
+        <MailGroupsPanel onOpenUnread={onOpenUnread} />
       </div>
     </main>
     </div>

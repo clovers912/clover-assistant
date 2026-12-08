@@ -121,9 +121,7 @@ import { INITIAL_TEAM_SELECTION, TeamTasksView, type TeamSelection } from './ful
 import { VocView, type VocTarget } from './full/VocView';
 import { FEATURES } from '../../shared/edition';
 import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
-import { CALENDAR_KINDS } from '../../shared/calendar';
-import { useCalendarRange } from '../hooks/useCalendar';
-import { eventsPerDay } from '../components/CloverLeaves';
+import { useWeekEvents } from '../hooks/useCalendar';
 import { CalendarPage } from './full/calendar/CalendarPage';
 import { ToolsPage } from './full/ToolsPage';
 import { ChangesView, INITIAL_WIKI_CHANGES, type WikiChangesSelection } from './full/wiki/ChangesView';
@@ -767,15 +765,7 @@ function Workspace({
   const { week, tasks } = snapshot;
   const groups = useMemo(() => groupByBucket(tasks), [tasks]);
   // 주간 칸의 클로버 잎 = 그날 일정 수(포크 달력 — 주소가 하나도 없으면 그리지 않는다)
-  const weekRange = useMemo(
-    () => (CALENDAR_ENABLED && week.days.length ? { from: week.days[0].date, to: week.days[week.days.length - 1].date } : null),
-    [week.days],
-  );
-  const { view: weekCal } = useCalendarRange(weekRange);
-  const weekEvents = useMemo(() => {
-    if (!weekCal || CALENDAR_KINDS.every((k) => !weekCal.status[k]?.set)) return undefined;
-    return eventsPerDay(weekCal.events, week.days.map((d) => d.date));
-  }, [weekCal, week.days]);
+  const weekEvents = useWeekEvents(week.days);
   // 정리 모드(2026-12-03 — 처리한 메일 할 일을 여러 개 골라 한 번에 완료)
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
@@ -1421,9 +1411,10 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         <CalendarPage
           today={today}
           onOpenSettings={() => openSettingsTab('calendar')}
-          onOpenMail={(key) => {
+          onOpenUnread={(folder) => {
+            // 메일 현황 카드의 중분류 → 그 아래 메일함까지 합친 안 읽은 메일
+            setMailSelection({ ...INITIAL_MAIL_SELECTION, filter: 'unread', folder, subfolders: folder !== null });
             setPage('mail');
-            openMailTarget(key);
           }}
         />
       ) : page === 'tools' && CALENDAR_ENABLED ? (

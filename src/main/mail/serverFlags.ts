@@ -3,6 +3,7 @@
 // 앱은 이것으로 「안 읽음」과 메일함 이름을 그룹웨어와 맞춘다. 서버로 무엇도 보내지 않는다(앱에서 읽어도 서버는 그대로).
 // electron 을 import 하지 않는다.
 import fs from 'node:fs';
+import { MAIL_FOLDER_GROUP_OTHER } from '../../shared/mailThread';
 import type { MailKey } from '../../shared/types';
 import { cleanMessageId } from '../wiki/mail';
 import { mailKeyOf } from '../wiki/mailIndex';
@@ -99,6 +100,25 @@ export function folderLabel(imapFolder: string): string {
   if (sub) return sub[1];
   if (/^(sent|sent messages|sent items|보낸 ?편지함)$/i.test(f)) return '보낸편지함';
   return f;
+}
+
+/** 중분류 이름을 모르는 옛 메일(그룹웨어 폴더 없이 받은 것) */
+const FOLDER_GROUP_OTHER = MAIL_FOLDER_GROUP_OTHER;
+
+/**
+ * 메일함 화면 이름 → 중분류(맨 앞 한 단계). 보낸편지함은 null(세지 않음).
+ * fromServer = 그룹웨어 폴더에서 온 이름인가 — 아니면(옛 분류) 「기타」
+ */
+export function folderGroupOf(label: string, fromServer: boolean): string | null {
+  if (!fromServer) return FOLDER_GROUP_OTHER;
+  if (label === '보낸편지함') return null;
+  return label.split('/')[0] || FOLDER_GROUP_OTHER;
+}
+
+/** 중분류 순서 — 받은편지함 → 가나다 → 「기타」 */
+export function compareFolderGroups(a: string, b: string): number {
+  const rank = (n: string): number => (n === '받은편지함' ? 0 : n === FOLDER_GROUP_OTHER ? 2 : 1);
+  return rank(a) - rank(b) || a.localeCompare(b, 'ko');
 }
 
 /**

@@ -143,6 +143,10 @@ test.describe('달력 — 한 달 화면 · 설정 · 사이드바', () => {
     await expect(box.getByTestId('sb-upcoming-row').filter({ hasText: SHOOT })).toHaveCount(1, { timeout: 15_000 });
     await expect(box.getByTestId('sb-upcoming-row')).toHaveCount(5);
     await expect(box.getByTestId('sb-upcoming-row').first()).toContainText('12/16');
+    // 사이드바 주간 칸에도 클로버 잎(2026-12-07 — 할 일 화면에만 있고 사이드바는 비어 있었다)
+    const cell = sidebar.locator('[data-testid="week-day"][data-date="2026-12-16"]');
+    await expect(cell.getByTestId('clover-leaves')).toHaveCount(1);
+    await expect(sidebar.locator('[data-testid="week-day"][data-date="2026-12-14"] [data-testid="clover-leaves"]')).toHaveCount(0);
     // 누르면 풀스크린 달력
     await box.getByTestId('sb-upcoming-row').first().click();
     await expect.poll(() => windowVisibility(app)).toEqual({ sidebar: false, full: true });
@@ -159,61 +163,35 @@ test.describe('달력 — 한 달 화면 · 설정 · 사이드바', () => {
   });
 });
 
-test.describe('달력 — 메일 현황(내 몫 · 회신 대기)', () => {
-  let mailData: string;
+// 메일 현황 = 메일함 중분류별 안 읽은 수(2026-12-07 소유자 결정 — 옛 「내 몫 · 회신 대기」 목록을 바꿈).
+// 시험 위키의 메일은 그룹웨어 폴더 없이 받은 것이라 전부 「기타」 한 묶음이다(중분류 나누기는 단위 시험 mailbox-service·server-flags).
+test.describe('달력 — 메일 현황(메일함 중분류별 안 읽음)', () => {
   let sandbox: WikiSandbox;
   let app: ElectronApplication | undefined;
 
-  const mineJson = {
-    version: 1,
-    generated: '2020-01-01T00:00:00',
-    items: [
-      { key: 'req:aaa', kind: 'request', mail: 'raw/mail/x/2026-12-12_a.md', subject: '견적서 제출 요청', from: '김팀장', date: '2026-12-12', due: '2026-12-18', replied: false },
-      { key: 'brief:DF-040', kind: 'brief', word: 'KGESA', mail: 'raw/mail/x/2026-12-13_b.md', subject: 'KGESA 데일리', from: '박', date: '2026-12-13', text: 'DF-040 검수 요청드립니다', replied: false },
-      { key: 'req:old', kind: 'request', mail: 'raw/mail/x/old.md', subject: '아주 오래된 요청', from: '이', date: '2026-10-01', replied: false },
-      { key: 'req:done', kind: 'request', mail: 'raw/mail/x/done.md', subject: '이미 회신한 요청', from: '이', date: '2026-12-12', replied: true },
-    ],
-  };
-
-  const launch = async (): Promise<Page> => {
-    ({ app } = await launchSandboxApp({ today: TODAY, sandbox, disposeOnClose: false, env: { WIKI_RADAR_MAIL_DATA: mailData } }));
-    const sb = await windowByMode(app, 'sidebar');
-    await sb.getByTestId('btn-full').click();
-    const full = await windowByMode(app, 'full');
-    await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'calendar');
-    return full;
-  };
-
   test.beforeAll(() => {
-    mailData = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-mine-e2e-'));
-    fs.writeFileSync(path.join(mailData, 'mine.json'), JSON.stringify(mineJson), 'utf8');
     sandbox = createWikiSandbox();
   });
 
   test.afterAll(async () => {
     if (app) await closeApp(app);
     sandbox?.dispose();
-    fs.rmSync(mailData, { recursive: true, force: true });
   });
 
-  test('요청 1 · 브리핑 1만 보이고, 「확인함」 뒤 앱을 다시 띄워도 브리핑이 없다', async () => {
-    let full = await launch();
-    const panel = full.getByTestId('mine-panel');
-    await expect(panel.getByTestId('mine-row')).toHaveCount(2, { timeout: 15_000 });
-    await expect(panel.locator('[data-kind="request"]')).toContainText('견적서 제출 요청');
-    await expect(panel.locator('[data-kind="request"]')).toContainText('기한 12/18');
-    await expect(panel.locator('[data-kind="brief"]').getByTestId('mine-text')).toHaveText('DF-040 검수 요청드립니다');
-    await expect(panel.getByTestId('mine-stale')).toContainText('하루 넘게');
-    await panel.locator('[data-key="brief:DF-040"]').getByTestId('mine-ack').click();
-    await expect(panel.getByTestId('mine-row')).toHaveCount(1);
-    await expect(panel.locator('[data-kind="brief"]')).toHaveCount(0);
-    await closeApp(app as ElectronApplication);
-    app = undefined;
-
-    full = await launch();
-    await expect(full.getByTestId('mine-panel').getByTestId('mine-row')).toHaveCount(1, { timeout: 15_000 });
-    await expect(full.getByTestId('mine-panel').locator('[data-kind="brief"]')).toHaveCount(0);
-    // 수집기 원장은 앱이 건드리지 않는다
-    expect(JSON.parse(fs.readFileSync(path.join(mailData, 'mine.json'), 'utf8'))).toEqual(mineJson);
+  test('중분류 줄의 안 읽음 합 = 머리 수 · 누르면 메일 화면이 안 읽음으로', async () => {
+    ({ app } = await launchSandboxApp({ today: TODAY, sandbox, disposeOnClose: false }));
+    const sb = await windowByMode(app, 'sidebar');
+    await sb.getByTestId('btn-full').click();
+    const full = await windowByMode(app, 'full');
+    await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'calendar');
+    const panel = full.getByTestId('mail-groups');
+    const rows = panel.getByTestId('mail-group');
+    await expect(rows.first()).toBeVisible({ timeout: 15_000 });
+    await expect(rows.last()).toHaveAttribute('data-name', '기타');
+    const unread = await rows.evaluateAll((els) => els.reduce((n, e) => n + Number(e.getAttribute('data-unread')), 0));
+    await expect(panel.getByTestId('mail-groups-total')).toHaveText(`안 읽음 ${unread}`);
+    await rows.last().click();
+    await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'mail');
+    await expect(full.locator('.mb-list-title')).toContainText('미확인');
   });
 });

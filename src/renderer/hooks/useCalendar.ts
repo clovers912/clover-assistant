@@ -1,6 +1,8 @@
 // 달력 구독 훅(포크): 그 달 화면 범위(첫 월요일 ~ 마지막 일요일)를 getCalendar 로 받고, onCalendarChanged 가 오면 다시 읽는다.
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CalendarRange, CalendarView } from '../../shared/calendar';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CALENDAR_KINDS, type CalendarRange, type CalendarView } from '../../shared/calendar';
+import type { WeekDay } from '../../shared/types';
+import { eventsPerDay } from '../components/CloverLeaves';
 import { CALENDAR_ENABLED } from '../../shared/fork';
 import { NO_BRIDGE_MESSAGE, getRadar } from '../api';
 import { monthRange } from '../lib/calendarGrid';
@@ -66,6 +68,22 @@ export function useCalendarRange(range: CalendarRange | null): CalendarHook {
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
   return { view, error, reload };
+}
+
+/**
+ * 주간 칸의 클로버 잎 = 그날 일정 수(사이드바·할 일 화면이 같이 쓴다).
+ * 달력이 꺼져 있거나 주소가 하나도 없으면 undefined(잎을 그리지 않는다).
+ */
+export function useWeekEvents(days: readonly WeekDay[]): Record<string, number> | undefined {
+  const range = useMemo(
+    () => (CALENDAR_ENABLED && days.length ? { from: days[0].date, to: days[days.length - 1].date } : null),
+    [days],
+  );
+  const { view } = useCalendarRange(range);
+  return useMemo(() => {
+    if (!view || CALENDAR_KINDS.every((k) => !view.status[k]?.set)) return undefined;
+    return eventsPerDay(view.events, days.map((d) => d.date));
+  }, [view, days]);
 }
 
 export function useCalendar(month: string): CalendarHook {

@@ -40,3 +40,9 @@ export const AUTO_REPLY_DONE_ENABLED = true;
  * SMTP 미설정을 「고칠 문제」로 세지 않는다(설정 옆 숫자·점검 경고에서 뺀다). 점검 화면에는 「쓰지 않음」으로 남는다.
  */
 export const MAIL_SEND_OPTIONAL = true;
+
+/**
+ * 메일 받기(POP3)를 쓰지 않는 PC. 소유자 결정 2026-12-07(「없애」): 메일은 메일 수집기(IMAP)가 받으므로
+ * POP3 미설정을 「고칠 문제」로 세지 않는다(설정 「메일 받기」 탭 점을 뺀다). 점검 화면에는 「쓰지 않음」으로 남는다.
+ */
+export const MAIL_RECEIVE_OPTIONAL = true;

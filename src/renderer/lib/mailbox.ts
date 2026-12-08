@@ -258,6 +258,8 @@ export interface MailSelection {
   filter: MailFilter;
   query: string;
   folder: string | null;
+  /** folder 아래 하위 메일함까지(메일 현황 카드에서 중분류를 눌렀을 때) */
+  subfolders?: boolean;
   includeMuted: boolean;
   /** 고른 스레드 id(목록이 새로 와도 메일 키로 다시 찾는다) */
   threadId: string | null;
@@ -515,6 +517,12 @@ export function normalizeSummary(raw: unknown): MailboxSummary | null {
   if (latest) out.latestDate = latest;
   const indexed = str(raw.indexedAt);
   if (indexed) out.indexedAt = indexed;
+  if (Array.isArray(raw.groups)) {
+    out.groups = raw.groups
+      .filter(isRecord)
+      .map((g) => ({ name: str(g.name) ?? '', count: Math.max(0, num(g.count)), unread: Math.max(0, num(g.unread)) }))
+      .filter((g) => g.name !== '');
+  }
   return out;
 }
 
@@ -654,8 +662,8 @@ export function threadReadKeys(detail: MailThreadDetail | null, mail: MailThread
 }
 
 /** 목록 질의 열쇠(useMailList 가 받은 쪽이 지금 질의의 것인지 견준다) */
-export function mailListKey(q: { filter: MailFilter; folder?: string | null; query?: string; includeMuted?: boolean }): string {
-  return JSON.stringify([q.filter, q.folder ?? null, q.query ?? '', q.includeMuted === true]);
+export function mailListKey(q: { filter: MailFilter; folder?: string | null; query?: string; includeMuted?: boolean; subfolders?: boolean }): string {
+  return JSON.stringify([q.filter, q.folder ?? null, q.query ?? '', q.includeMuted === true, q.folder ? q.subfolders === true : false]);
 }
 
 // ── 위키에 반영(2.14단계 §8) ──

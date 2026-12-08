@@ -136,7 +136,13 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
 
   const query = useDebounced(selection.query);
   const list = useMailList(
-    { filter: selection.filter, folder: selection.folder ?? undefined, query: query.trim() || undefined, includeMuted: selection.includeMuted },
+    {
+      filter: selection.filter,
+      folder: selection.folder ?? undefined,
+      query: query.trim() || undefined,
+      includeMuted: selection.includeMuted,
+      ...(selection.subfolders ? { subfolders: true } : {}),
+    },
     revision,
     active,
     // 「미확인」에서 지금 읽는 스레드는 읽음이 되어도 목록에 남긴다(다른 줄을 고르거나 필터를 바꾸면 빠진다)
@@ -144,7 +150,13 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
   );
   const rows = list.page.threads;
   // 받은 쪽이 지금 질의(검색어는 늦추기 전 값)의 것인가 — 아니면 고른 스레드를 옛 목록으로 다시 잡지 않는다
-  const wantKey = mailListKey({ filter: selection.filter, folder: selection.folder, query: selection.query.trim() || undefined, includeMuted: selection.includeMuted });
+  const wantKey = mailListKey({
+    filter: selection.filter,
+    folder: selection.folder,
+    query: selection.query.trim() || undefined,
+    includeMuted: selection.includeMuted,
+    subfolders: selection.subfolders === true,
+  });
   const listFresh = list.status === 'ready' && list.queryKey === wantKey;
   const index = reselectIndex(rows, selection);
   const row: MailThreadRow | null = index >= 0 ? rows[index] : null;
@@ -702,14 +714,14 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
         onFilter={(f) => onSelectionChange((s) => ({ ...s, filter: f, index: 0, threadId: null, threadKeys: [], mailKey: null, pin: false, readHold: false }))}
         onQuery={(q) => onSelectionChange((s) => ({ ...s, query: q, pin: false }))}
         onIncludeMuted={(on) => onSelectionChange((s) => ({ ...s, includeMuted: on, pin: false }))}
-        onFolder={(f) => onSelectionChange((s) => ({ ...s, folder: f, index: 0, threadId: null, threadKeys: [], mailKey: null, pin: false, readHold: false }))}
+        onFolder={(f) => onSelectionChange((s) => ({ ...s, folder: f, subfolders: false, index: 0, threadId: null, threadKeys: [], mailKey: null, pin: false, readHold: false }))}
         searchRef={searchRef}
       />
       <section className="mb-list" aria-label="메일 목록">
         <div className="mb-list-head">
           <h2 className="mb-list-title">
             <IconMail size={16} />
-            {selection.folder ?? filterLabel[selection.filter]}
+            {selection.folder ? `${selection.folder}${selection.subfolders ? ' 전체' : ''}` : filterLabel[selection.filter]}
           </h2>
           <span className="mb-list-count">
             스레드 {list.page.total.toLocaleString('ko-KR')}개{summary?.state === 'error' && summary.problem ? ` · ${summary.problem}` : ''}

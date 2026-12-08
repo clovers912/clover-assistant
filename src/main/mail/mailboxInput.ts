@@ -93,6 +93,10 @@ export function requireMailThreadQuery(raw: unknown): MailThreadQuery {
     if (typeof raw.includeMuted !== 'boolean') throw new Error('잘못된 요청입니다: includeMuted 는 참·거짓이어야 합니다');
     q.includeMuted = raw.includeMuted;
   }
+  if (raw.subfolders !== undefined) {
+    if (typeof raw.subfolders !== 'boolean') throw new Error('잘못된 요청입니다: subfolders 는 참·거짓이어야 합니다');
+    if (raw.subfolders) q.subfolders = true;
+  }
   if (raw.keep !== undefined && raw.keep !== null) {
     if (!Array.isArray(raw.keep) || raw.keep.length > MAIL_KEEP_MAX) {
       throw new Error(`잘못된 요청입니다: keep 은 스레드 id ${MAIL_KEEP_MAX}개까지입니다`);

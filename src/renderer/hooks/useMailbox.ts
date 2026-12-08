@@ -251,9 +251,10 @@ export function useMailList(
 
 /** 목록 질의 key(JSON) → 질의(더 보기에서 지금 질의를 다시 쓴다) */
 function queryOfKey(key: string): Omit<MailThreadQuery, 'offset' | 'limit'> {
-  const [filter, folder, query, includeMuted] = JSON.parse(key) as [MailThreadQuery['filter'], string | null, string, boolean];
+  const [filter, folder, query, includeMuted, subfolders] = JSON.parse(key) as [MailThreadQuery['filter'], string | null, string, boolean, boolean];
   const q: Omit<MailThreadQuery, 'offset' | 'limit'> = { filter, includeMuted };
   if (folder) q.folder = folder;
+  if (folder && subfolders) q.subfolders = true;
   if (query) q.query = query;
   return q;
 }

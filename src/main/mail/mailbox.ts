@@ -6,6 +6,7 @@ import path from 'node:path';
 import type {
   MailFilter,
   MailFolderCount,
+  MailFolderGroup,
   MailIndexEntry,
   MailKey,
   MailMessage,
@@ -39,7 +40,7 @@ import {
 } from '../wiki/mailIndex';
 import { computeMailLinks, type MailLinkInfo, type MailLinksResult } from './mailLinks';
 import { MailStateStore, mailFlags, type MailFlags, type MailMark } from './mailState';
-import { compareFolderLabels, folderLabel, type ServerFlags } from './serverFlags';
+import { compareFolderGroups, compareFolderLabels, folderGroupOf, folderLabel, type ServerFlags } from './serverFlags';
 
 /** 감시 이벤트를 모으는 시간 */
 export const MAIL_WATCH_DEBOUNCE_MS = 2_000;
@@ -122,6 +123,7 @@ interface View {
   byId: Map<string, ThreadView>;
   flags: Map<MailKey, MailFlags>;
   folderCounts: MailFolderCount[];
+  groups: MailFolderGroup[];
   unread: number;
   replyNeeded: number;
   latestDate?: string;
@@ -630,14 +632,25 @@ export class MailboxService {
     for (const e of entries) shown.set(e.key, this.shownFolder(e, snap));
 
     const folderMap = new Map<string, MailFolderCount>();
+    const groupMap = new Map<string, MailFolderGroup>();
     let latestMs = 0;
     let latestDate: string | undefined;
     for (const e of entries) {
       const name = shown.get(e.key) ?? e.folder;
       const f = folderMap.get(name) ?? { name, count: 0, unread: 0 };
       f.count++;
-      if (flags.get(e.key)?.unread) f.unread++;
+      const isUnread = flags.get(e.key)?.unread === true;
+      if (isUnread) f.unread++;
       folderMap.set(name, f);
+      // 중분류(메일 현황 카드) — 그룹웨어 폴더에서 온 이름만 나눈다
+      const fromServer = !!(snap?.byKey.get(e.key)?.folders?.length || e.imapFolder);
+      const gname = folderGroupOf(name, fromServer);
+      if (gname) {
+        const g = groupMap.get(gname) ?? { name: gname, count: 0, unread: 0 };
+        g.count++;
+        if (isUnread) g.unread++;
+        groupMap.set(gname, g);
+      }
       if (e.dateMs > latestMs) {
         latestMs = e.dateMs;
         latestDate = e.date;
@@ -699,7 +712,8 @@ export class MailboxService {
 
     // 그룹웨어 순서(받은편지함 → 그 아래 → 보낸편지함 → 옛 분류)
     const folderCounts = [...folderMap.values()].sort((a, b) => compareFolderLabels(a.name, b.name) || compareCodeUnits(a.name, b.name));
-    const view: View = { threads, byId: new Map(threads.map((t) => [t.row.id, t])), flags, folderCounts, unread, replyNeeded, top };
+    const groups = [...groupMap.values()].sort((a, b) => compareFolderGroups(a.name, b.name));
+    const view: View = { threads, byId: new Map(threads.map((t) => [t.row.id, t])), flags, folderCounts, groups, unread, replyNeeded, top };
     if (latestDate) view.latestDate = latestDate;
     return view;
   }
@@ -733,6 +747,7 @@ export class MailboxService {
       revision: this.revision,
       top: v ? v.top.map((r) => structuredClone(r)) : [],
     };
+    if (v) out.groups = v.groups.map((g) => ({ ...g }));
     if (problem) out.problem = problem;
     if (state === 'indexing' && this.progress) out.progress = { ...this.progress };
     if (v?.latestDate) out.latestDate = v.latestDate;
@@ -771,7 +786,7 @@ export class MailboxService {
     const base = v.threads.filter(
       (t) =>
         (q.includeMuted || !t.row.muted) &&
-        (!q.folder || t.folders.has(q.folder)) &&
+        (!q.folder || t.folders.has(q.folder) || (q.subfolders === true && [...t.folders].some((f) => f.startsWith(`${q.folder}/`)))) &&
         (needle === '' || t.haystack.includes(needle)),
     );
     const match = (t: ThreadView, f: MailFilter): boolean => {

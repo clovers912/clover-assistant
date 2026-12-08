@@ -294,6 +294,16 @@ describe('MailboxService', () => {
     // A(09-12)는 기간 밖 → 읽음 · B·C 는 서버에서 읽음 → D(서버 안 읽음) + Q(스냅숏에 없는 격리 메일 — 예전 규칙) 둘
     expect(svc.summary().unread).toBe(2);
     expect(svc.list({ ...ALL, folder: '받은편지함' }).total).toBe(1);
+    // 메일 현황 카드 — 중분류(맨 앞 한 단계, 하위 합산) · 그룹웨어 폴더를 모르는 옛 메일은 「기타」(맨 끝)
+    const groups = svc.summary().groups ?? [];
+    expect(groups.slice(0, 2)).toEqual([
+      { name: '받은편지함', count: 1, unread: 1 },
+      { name: '거래처', count: 2, unread: 0 },
+    ]);
+    expect(groups.map((g) => g.name).at(-1)).toBe('기타');
+    // 중분류를 누르면 하위 메일함까지(subfolders) — 없으면 그 이름의 메일함만
+    expect(svc.list({ ...ALL, folder: '거래처' }).total).toBe(0);
+    expect(svc.list({ ...ALL, folder: '거래처', subfolders: true }).total).toBeGreaterThan(0);
     // 그룹웨어에서 D 를 읽음 → 수집기가 스냅숏을 새로 씀 → 다음 확인에서 반영
     snap = parseServerFlags(
       JSON.stringify({ version: 1, at: 't2', since: '2026-09-14', folders: ['INBOX'], mails: [{ mid: '<b@hg>', folder: 'INBOX/거래처/한결', seen: true }, { mid: '<c@hg>', folder: 'INBOX/거래처/한결', seen: true }, { mid: '<d@dr>', folder: 'INBOX', seen: true }] }),

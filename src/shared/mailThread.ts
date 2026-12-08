@@ -16,6 +16,9 @@
 //         return s[:80]
 
 /** 메일 상태 키: m: Message-ID · u: uidl · p: 경로 — 뒤는 sha1 앞 16자(소문자 hex) */
+/** 메일 현황 중분류 — 그룹웨어 폴더를 모르는 옛 메일 묶음(main 이 세고 화면이 누를 때 쓴다) */
+export const MAIL_FOLDER_GROUP_OTHER = '기타';
+
 export const MAIL_KEY_RE = /^[mup]:[0-9a-f]{16}$/;
 
 /** 스레드 id: 'th:' + sha1(threadKey | 첫 메일 키) 앞 12자 */

@@ -519,6 +519,8 @@ export interface MailThreadQuery {
   query?: string;
   /** 노이즈 추정 포함(기본 끔) */
   includeMuted?: boolean;
+  /** folder 아래 하위 메일함까지(「도입」 → 「도입/파고다」도) — 메일 현황 카드에서 중분류를 눌렀을 때(2026-12-07) */
+  subfolders?: boolean;
   /**
    * 필터에 안 맞아도 목록에 남길 스레드 id(최대 5) — 「미확인」에서 지금 읽는 스레드가 읽음이 되자마자
    * 목록에서 빠지고 옆 줄로 넘어가지 않게(2.10 버그 고침, 2026-10-19)
@@ -533,6 +535,15 @@ export interface MailFolderCount {
   /** 메일 수 */
   count: number;
   /** 미확인 메일 수 */
+  unread: number;
+}
+
+/** 메일함 중분류(그룹웨어 받은편지함 바로 아래 폴더 — 하위 폴더를 합친 수). 메일 현황 카드(2026-12-07) */
+export interface MailFolderGroup {
+  /** 「받은편지함」 · 「도입」 · 「제휴」 … · 그룹웨어 폴더를 모르는 옛 메일은 「기타」 */
+  name: string;
+  count: number;
+  /** 안 읽은 메일 수(그룹웨어 읽음 상태 — 메일 한 통 단위) */
   unread: number;
 }
 
@@ -567,6 +578,8 @@ export interface MailboxSummary {
   revision: number;
   /** 사이드바 3줄 — 회신 필요 먼저, 그다음 미확인 최근 순 */
   top: MailThreadRow[];
+  /** 메일함 중분류별 수(보낸편지함 뺌, 그룹웨어 순서) — 메일 현황 카드 */
+  groups?: MailFolderGroup[];
 }
 
 /** 스레드 안 메일 한 통(§6-1) */

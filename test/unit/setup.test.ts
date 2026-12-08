@@ -15,7 +15,7 @@ import { FOCUS_SETUP_VIEW } from '../../src/renderer/api';
 import * as S from '../../src/renderer/lib/setup';
 import type { SetupStatus, VocBoard } from '../../src/shared/types';
 import { FEATURES } from '../../src/shared/edition';
-import { MAIL_SEND_OPTIONAL } from '../../src/shared/fork';
+import { MAIL_RECEIVE_OPTIONAL, MAIL_SEND_OPTIONAL } from '../../src/shared/fork';
 
 const temps: string[] = [];
 afterEach(() => {
@@ -169,6 +169,14 @@ describe('점검 줄(renderer)', () => {
   it.skipIf(!MAIL_SEND_OPTIONAL)('SMTP 가 없어도 고칠 문제로 세지 않는다(「쓰지 않음」)', () => {
     const status: SetupStatus = { ...OK, mail: { ok: false, problem: '메일 계정이 없습니다' } };
     const row = S.setupRows(status, null).find((r) => r.key === 'mail');
+    expect(row && [row.tone, row.state]).toEqual(['ok', '쓰지 않음']);
+    expect(S.setupProblemCount(status, null)).toBe(0);
+  });
+
+  // 포크: 메일은 수집기(IMAP)로 받는다(src/shared/fork.ts MAIL_RECEIVE_OPTIONAL) — 2026-12-07 「메일 받기 탭 점」
+  it.skipIf(!MAIL_RECEIVE_OPTIONAL)('POP3 가 설정 필요여도 고칠 문제로 세지 않는다(「쓰지 않음」)', () => {
+    const status = { ...OK, mailIn: { state: 'warn', text: '서버 주소가 없습니다' } } as SetupStatus;
+    const row = S.setupRows(status, null).find((r) => r.key === 'mailIn');
     expect(row && [row.tone, row.state]).toEqual(['ok', '쓰지 않음']);
     expect(S.setupProblemCount(status, null)).toBe(0);
   });

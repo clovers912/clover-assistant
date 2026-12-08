@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compareFolderLabels, folderLabel, parseServerFlags, ServerFlagsReader } from '../../src/main/mail/serverFlags';
+import { compareFolderGroups, compareFolderLabels, folderGroupOf, folderLabel, parseServerFlags, ServerFlagsReader } from '../../src/main/mail/serverFlags';
 import { mailFlags } from '../../src/main/mail/mailState';
 import { mailKeyOf } from '../../src/main/wiki/mailIndex';
 
@@ -52,6 +52,19 @@ describe('메일함 이름·순서', () => {
   it('받은편지함 → 그 아래(가나다) → 보낸편지함 → 옛 분류', () => {
     const names = ['_미분류', '보낸편지함', '제휴/롯데', '받은편지함', '도입/알엠피'];
     expect(names.sort(compareFolderLabels)).toEqual(['받은편지함', '도입/알엠피', '제휴/롯데', '보낸편지함', '_미분류']);
+  });
+});
+
+describe('메일함 중분류(메일 현황 카드)', () => {
+  it('맨 앞 한 단계 · 보낸편지함은 세지 않음 · 그룹웨어 폴더가 아니면 「기타」', () => {
+    expect(folderGroupOf('도입/파고다', true)).toBe('도입');
+    expect(folderGroupOf('HRD컨설팅사업부/01_콘텐츠개발팀', true)).toBe('HRD컨설팅사업부');
+    expect(folderGroupOf('받은편지함', true)).toBe('받은편지함');
+    expect(folderGroupOf('보낸편지함', true)).toBeNull();
+    expect(folderGroupOf('한결케미칼', false)).toBe('기타');
+  });
+  it('순서: 받은편지함 → 가나다 → 기타', () => {
+    expect(['기타', '제휴', '받은편지함', '도입'].sort(compareFolderGroups)).toEqual(['받은편지함', '도입', '제휴', '기타']);
   });
 });
 

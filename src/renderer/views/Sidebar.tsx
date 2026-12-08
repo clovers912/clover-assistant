@@ -42,6 +42,7 @@ import { BreakNote, WeekTrack } from '../components/WeekTrack';
 import { UpcomingList } from '../components/UpcomingList';
 import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
 import type { SnapshotHook } from '../hooks/useSnapshot';
+import { useWeekEvents } from '../hooks/useCalendar';
 import { useContextInfo } from '../hooks/useContextInfo';
 import { useInbox } from '../hooks/useInbox';
 import { useKnowledge } from '../hooks/useKnowledge';
@@ -102,6 +103,8 @@ function SidebarBucket({ bucket, tasks, today, onOpen }: SidebarBucketProps): Re
 function SidebarBody({ snapshot, onOpen }: { snapshot: Snapshot; onOpen: (taskId?: string) => void }): ReactElement {
   const { week, tasks } = snapshot;
   const groups = useMemo(() => groupByBucket(tasks), [tasks]);
+  // 주간 칸의 클로버 잎(할 일 화면과 같은 값)
+  const weekEvents = useWeekEvents(week.days);
   return (
     <>
       <section className="sb-week" aria-labelledby="sb-week-title">
@@ -111,7 +114,7 @@ function SidebarBody({ snapshot, onOpen }: { snapshot: Snapshot; onOpen: (taskId
           </h2>
           <BreakNote week={week} />
         </div>
-        <WeekTrack week={week} variant="sidebar" />
+        <WeekTrack week={week} variant="sidebar" {...(weekEvents ? { events: weekEvents } : {})} />
       </section>
       {/* 다가오는 일정(포크 — 달력). 꺼져 있으면 지금 사이드바 그대로 */}
       {CALENDAR_ENABLED && <UpcomingList today={week.today} onOpen={() => onOpen(FOCUS_CALENDAR_VIEW)} />}

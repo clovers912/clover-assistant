@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { CALENDAR_ENABLED } from '../../src/shared/fork';
+import { CALENDAR_ENABLED, MAIL_RECEIVE_OPTIONAL } from '../../src/shared/fork';
 import {
   FAKE_SMTP_USER,
   FIXTURE_VOC,
@@ -194,14 +194,17 @@ test('칸 목록 9칸·키보드 · 팀 기본값 점선·칸 머리 · 점검 [
   await test.step('점검: 메일 받기 줄 warn · [고치기] → 메일 받기 칸 · 칸 옆 앰버 점', async () => {
     await full.getByTestId('settings-tab-check').click();
     const line = full.getByTestId('setup-mailIn');
-    await expect(line).toHaveAttribute('data-tone', 'warn');
-    await expect(full.getByTestId('settings-dot-mailIn')).toBeVisible();
+    // 포크는 POP3 를 쓰지 않는다(MAIL_RECEIVE_OPTIONAL, 2026-12-07) — 「쓰지 않음」·점 없음
+    await expect(line).toHaveAttribute('data-tone', MAIL_RECEIVE_OPTIONAL ? 'ok' : 'warn');
+    await expect(full.getByTestId('settings-dot-mailIn')).toHaveCount(MAIL_RECEIVE_OPTIONAL ? 0 : 1);
     // 팀 파일의 ai 는 버려지고 팀 기본값 줄에 문제로 남는다(소유자 결정 2026-10-19)
     await expect(full.getByTestId('setup-team')).toHaveAttribute('data-tone', 'warn');
     await expect(full.getByTestId('setup-team')).toContainText('AI 는 팀 기본값으로 정하지 않습니다');
-    await full.getByTestId('setup-mailIn-fix').click();
-    await expect(full.getByTestId('settings-tab-mailIn')).toHaveAttribute('aria-selected', 'true');
-    await full.getByTestId('settings-tab-check').click();
+    if (!MAIL_RECEIVE_OPTIONAL) {
+      await full.getByTestId('setup-mailIn-fix').click();
+      await expect(full.getByTestId('settings-tab-mailIn')).toHaveAttribute('aria-selected', 'true');
+      await full.getByTestId('settings-tab-check').click();
+    }
     await full.getByTestId('setup-claude-fix').click();
     await expect(full.getByTestId('settings-tab-ai')).toHaveAttribute('aria-selected', 'true');
   });
