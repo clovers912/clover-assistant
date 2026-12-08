@@ -111,6 +111,8 @@ import { makeWeeklyReport } from './weeklyReport/service';
 import { weekOf } from '../shared/weekly';
 import { StudyService } from './study/service';
 import { NewsService, nextNewsHop } from './news/service';
+import { TrendsService, nextTrendsHop } from './trends/service';
+import { TRENDS_REFRESH_MS } from '../shared/trends';
 import { WeatherService } from './weather/service';
 import { spawn } from 'node:child_process';
 import { CALENDAR_REFRESH_MINUTES } from '../shared/calendar';
@@ -418,6 +420,19 @@ function start(): void {
         onChange: () => broadcastDashboard('greeting'),
       })
     : null;
+  const trendsService = dashboardStore
+    ? new TrendsService({
+        fetchText: (url) => fetchLimited(url, { maxBytes: 1024 * 1024, follow: nextTrendsHop }),
+        cacheFile: path.join(dataDir, 'trends-cache.json'),
+        now: () => new Date(),
+        onChange: () => broadcastDashboard('trends'),
+      })
+    : null;
+  let trendsTimer: NodeJS.Timeout | null = null;
+  if (trendsService) {
+    void trendsService.refresh();
+    trendsTimer = setInterval(() => void trendsService.refresh(), TRENDS_REFRESH_MS);
+  }
   let dashboardTimer: NodeJS.Timeout | null = null;
   if (newsService && weatherService) {
     void newsService.refresh();
@@ -2098,6 +2113,7 @@ function start(): void {
     if (notifyTimer) clearInterval(notifyTimer);
     if (calendarTimer) clearInterval(calendarTimer);
     if (dashboardTimer) clearInterval(dashboardTimer);
+    if (trendsTimer) clearInterval(trendsTimer);
     studyService?.close();
     notifyTimer = null;
     // 유령 트레이 아이콘이 남지 않게
@@ -2152,6 +2168,7 @@ function start(): void {
                 store: dashboardStore,
                 study: studyService,
                 news: newsService,
+                ...(trendsService ? { trends: trendsService } : {}),
                 weather: weatherService,
                 firstToday: () => firstToday,
                 launch: async (spec) => {

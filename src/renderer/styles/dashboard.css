@@ -329,46 +329,41 @@
 .dot-btn i { display: block; width: 7px; height: 7px; border-radius: 50%; background: #c9bfe3; }
 .dot-btn.on i { width: 18px; border-radius: 99px; background: var(--lav-ink); }
 
-.chart .bars { display: flex; align-items: flex-end; gap: 14px; height: 110px; padding: 18px 4px 0; }
-
-.chart .bar {
-  flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  border: 0;
-  background: transparent;
+/* ── 지금 뜨는 검색어(옛 「이번 달 일정」 막대 자리, 2026-12-08) ── */
+.trends { background: var(--sky); }
+.trends-head { display: flex; align-items: baseline; gap: 8px; }
+.trends-at { margin-left: auto; font-size: 12px; color: var(--sky-ink); font-weight: 600; }
+.trends-list {
+  list-style: none;
+  margin: 6px 0 0;
   padding: 0;
-  cursor: pointer;
-  border-radius: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-template-rows: repeat(5, auto);
+  column-gap: 12px;
 }
-
-.chart .bar.is-sel { background: #eaf3ec; }
-
-.bar-stack {
-  position: relative;
-  width: 100%;
+.trends-row {
   display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
 }
-
-.bar-stack i { display: block; border-radius: 8px; min-height: 4px; }
-.bar-stack .w { background: var(--mint); border: 1.5px solid var(--mint-ink); }
-.bar-stack .p {
-  background: var(--peach);
-  border: 1.5px solid var(--peach-ink);
-  background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(154, 74, 44, 0.22) 4px 6px);
-}
-
-.bar-stack b { position: absolute; top: -18px; width: 100%; text-align: center; font-size: 12px; color: var(--ink-2); }
-
-.chart .axis { display: flex; gap: 14px; padding: 4px 4px 0; }
-.chart .axis span { flex: 1; text-align: center; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
-
-.clegend { display: flex; gap: 12px; align-items: center; margin-top: 10px; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
-.clegend span { white-space: nowrap; }
-.clegend .tiny { margin-left: auto; }
+.trends-row:hover,
+.trends-row:focus-visible { background: rgba(255, 255, 255, 0.6); }
+.trends-rank { flex: none; width: 18px; font-weight: 800; color: var(--sky-ink); text-align: right; }
+.trends-kw { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.trends-n { flex: none; font-size: 11px; color: var(--ink-2); }
+.trends-foot { margin: 8px 0 0; font-size: 11px; color: var(--ink-2); }
 
 /* ── 주간 할 일 ── */
 .todo-list { list-style: none; margin: 0; padding: 0; }

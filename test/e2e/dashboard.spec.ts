@@ -37,6 +37,10 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
     await expect(full.getByTestId('hello-clover')).not.toBeEmpty();
     await expect(full.getByTestId('weekly-panel')).toHaveAttribute('data-monday', '2026-12-07');
     await expect(full.locator('#weekly-title')).toContainText('12월 2주차');
+    // 옛 「이번 달 일정」 막대 자리에 「지금 뜨는 검색어」(2026-12-08). 시험 모드는 바깥에 나가지 않아 못 받음 문구
+    await expect(full.getByTestId('density-chart')).toHaveCount(0);
+    await expect(full.getByTestId('trends-card')).toContainText('지금 뜨는 검색어');
+    await expect(full.getByTestId('trends-empty')).toHaveText('검색어를 못 받았습니다', { timeout: 15_000 });
   });
 
   test('글꼴: 인사 큰 글씨는 내장 주아체, 본문은 내장 Pretendard(맑은 고딕으로 떨어지지 않음)', async () => {

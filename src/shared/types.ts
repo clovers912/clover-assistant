@@ -7,6 +7,7 @@ import type { DashboardSettings } from './dashboard';
 import type { StudyView } from './study';
 import type { GreetingView } from './greeting';
 import type { NewsView } from './news';
+import type { TrendsView } from './trends';
 import type { DashboardEventKind } from './dashboardIpc';
 
 /** 할 일 상태. 기존 `_todo-sync`(build_todo.py·sync_todo.py)와 같은 네 값이다. */
@@ -2069,6 +2070,9 @@ export interface RadarAPI {
   getGreeting?(): Promise<GreetingView>;
   getNews?(): Promise<NewsView>;
   openNews?(id: string): Promise<void>;
+  /** 지금 뜨는 검색어(구글 트렌드 한국) */
+  getTrends?(): Promise<TrendsView>;
+  openTrend?(id: string): Promise<void>;
   /** 대시보드 조각이 바뀔 때마다(그 조각 이름) */
   onDashboardEvent?(cb: (kind: DashboardEventKind) => void): () => void;
 

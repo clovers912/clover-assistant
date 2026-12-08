@@ -14,6 +14,7 @@ import {
 } from '../../shared/dashboard';
 import type { GreetingView } from '../../shared/greeting';
 import type { NewsView } from '../../shared/news';
+import type { TrendsView } from '../../shared/trends';
 import { STUDY_FILE_RE, type StudyView } from '../../shared/study';
 import { weekOf, weeklyTextProblem, type WeeklyLineRef, type WeeklyView } from '../../shared/weekly';
 import type { DashboardStore } from './store';
@@ -22,6 +23,7 @@ import type { WeeklyService } from '../weekly/service';
 import { NO_DIR } from '../weeklyReport/service';
 import type { StudyService } from '../study/service';
 import type { NewsService } from '../news/service';
+import type { TrendsService } from '../trends/service';
 import type { WeatherService } from '../weather/service';
 import { DASHBOARD_IPC } from '../../shared/dashboardIpc';
 
@@ -33,6 +35,8 @@ export interface DashboardIpcDeps {
   store: Pick<DashboardStore, 'get' | 'update'>;
   study: Pick<StudyService, 'view' | 'resolve'>;
   news: Pick<NewsService, 'view' | 'linkOf'>;
+  /** 지금 뜨는 검색어(없으면 빈 목록) */
+  trends?: Pick<TrendsService, 'view' | 'linkOf'>;
   weather: Pick<WeatherService, 'current'>;
   /** 앱을 띄울 때 그날 첫 실행이었나 */
   firstToday: () => boolean;
@@ -230,6 +234,15 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
     if (typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id)) throw bad('기사');
     const link = d.news.linkOf(id);
     if (!link || !link.startsWith('https://')) throw new Error('열 수 없는 기사입니다');
+    await d.openExternal(link);
+  });
+
+  // ---- 지금 뜨는 검색어 — 렌더러는 id 만 보낸다. 여는 주소는 main 이 고정 호스트(news.google.com)로 만든다
+  handle(C.getTrends, (): TrendsView => d.trends?.view() ?? { items: [] });
+  handle(C.openTrend, async (_e, id): Promise<void> => {
+    if (typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id)) throw bad('검색어');
+    const link = d.trends?.linkOf(id) ?? null;
+    if (!link || !link.startsWith('https://news.google.com/')) throw new Error('열 수 없는 검색어입니다');
     await d.openExternal(link);
   });
 }

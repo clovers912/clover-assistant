@@ -12,7 +12,7 @@ import { errorText } from '../../../lib/snapshot';
 import { HelloBand } from './HelloBand';
 import { WeeklyPanel } from './WeeklyPanel';
 import { StudyCard } from './StudyCard';
-import { DensityChart } from './DensityChart';
+import { TrendsCard } from './TrendsCard';
 import { CALENDAR_KINDS, CALENDAR_LABEL, type CalendarView } from '../../../../shared/calendar';
 import { IconSettings } from '../../../components/Icons';
 import { useCalendar } from '../../../hooks/useCalendar';
@@ -158,7 +158,7 @@ export function CalendarPage({ today, onOpenSettings, onOpenUnread }: CalendarPa
         />
         <div className="dash-bottom">
           <StudyCard />
-          <DensityChart month={month} events={events ?? []} selMonday={selMonday} onPick={setPickedMonday} />
+          <TrendsCard />
         </div>
       </div>
       {/* 오른쪽 열: 주간 할 일 · 메일 현황(설계 §5.1) */}

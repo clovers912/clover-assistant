@@ -12,6 +12,7 @@ import type { DashboardSettings } from '../shared/dashboard';
 import type { StudyView } from '../shared/study';
 import type { GreetingView } from '../shared/greeting';
 import type { NewsView } from '../shared/news';
+import type { TrendsView } from '../shared/trends';
 import type {
   ContextInfo,
   KnowledgeSummary,
@@ -624,6 +625,8 @@ const api: RadarAPI = {
   getGreeting: () => invoke<GreetingView>(D.getGreeting),
   getNews: () => invoke<NewsView>(D.getNews),
   openNews: (id: string) => invoke<void>(D.openNews, id),
+  getTrends: () => invoke<TrendsView>(D.getTrends),
+  openTrend: (id: string) => invoke<void>(D.openTrend, id),
   onDashboardEvent,
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),

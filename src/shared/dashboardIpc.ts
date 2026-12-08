@@ -24,9 +24,11 @@ export const DASHBOARD_IPC = {
   getGreeting: 'radar:getGreeting',
   getNews: 'radar:getNews',
   openNews: 'radar:openNews',
+  getTrends: 'radar:getTrends',
+  openTrend: 'radar:openTrend',
   /** main → renderer 이벤트 */
   dashboardEvent: 'radar:dashboardEvent',
 } as const;
 
-export type DashboardEventKind = 'weekly' | 'dashboard' | 'study' | 'news' | 'greeting';
-export const DASHBOARD_EVENT_KINDS: readonly DashboardEventKind[] = ['weekly', 'dashboard', 'study', 'news', 'greeting'];
+export type DashboardEventKind = 'weekly' | 'dashboard' | 'study' | 'news' | 'greeting' | 'trends';
+export const DASHBOARD_EVENT_KINDS: readonly DashboardEventKind[] = ['weekly', 'dashboard', 'study', 'news', 'greeting', 'trends'];

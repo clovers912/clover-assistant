@@ -1184,6 +1184,15 @@ async function shootCalendar(full, opts, written) {
   const p = path.join(opts.out, 'calendar.png');
   await full.screenshot({ path: p });
   written.push(['달력', p]);
+  // 아래 줄(스터디 브리핑 · 지금 뜨는 검색어)은 화면 밖이라 그 카드까지 내려 한 장 더
+  const trends = full.getByTestId('trends-card');
+  if (await trends.count()) {
+    await trends.scrollIntoViewIfNeeded();
+    await settle(full);
+    const p2 = path.join(opts.out, 'calendar-bottom.png');
+    await full.screenshot({ path: p2 });
+    written.push(['달력 아래', p2]);
+  }
   return {
     month: await full.getByTestId('calendar-page').getAttribute('data-month'),
     events: await full.getByTestId('cal-grid').getByTestId('cal-event').count(),
@@ -1247,6 +1256,12 @@ async function main() {
   env.WIKI_RADAR_USER_DATA = userDataDir;
   // 2단계: 대기열(queue.json)·실행 기록도 임시 폴더에. 물려받은 WIKI_RADAR_DATA 가 실제 폴더를 가리켜도 덮어쓴다.
   env.WIKI_RADAR_DATA = userDataDir;
+  // 「지금 뜨는 검색어」(대시보드): 시험 모드는 바깥에 나가지 않으므로 표본 캐시를 넣어 목록 모양을 찍는다(화면엔 「못 받음 — 마지막 목록」 줄이 함께 보인다)
+  {
+    const kw = [['개인택시', '5000+'], ['산타 카리나', '5000+'], ['미스터트롯4', '1000+'], ['골든글러브 시상식', '500+'], ['보증금', '500+'], ['안산시', '500+'], ['북런던 더비', '200+'], ['마이클 조던', '200+'], ['스텔스기', '100+'], ['김유정 타투', '100+']];
+    const items = kw.map(([keyword, traffic], i) => ({ id: i.toString(16).padStart(16, '0'), keyword, traffic, news: { title: `${keyword} 관련 표본 기사 제목`, source: '표본' } }));
+    fs.writeFileSync(path.join(userDataDir, 'trends-cache.json'), JSON.stringify({ items, fetchedAt: new Date().toISOString() }));
+  }
   // 메일 현황: 실제 %LOCALAPPDATA%\wiki-radar-mail 을 읽지 않게 임시 폴더로
   env.WIKI_RADAR_MAIL_DATA = path.join(userDataDir, 'mail-data');
   // claude 는 가짜(반영은 실패만 하는 모드)로 막아 둔다 — 스크린샷 도구가 진짜 claude 를 부를 일은 없다.
