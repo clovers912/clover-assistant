@@ -19,6 +19,7 @@ import { weekOf, weeklyTextProblem, type WeeklyLineRef, type WeeklyView } from '
 import type { DashboardStore } from './store';
 import { launchSpecOf, toolPathProblem, type LaunchSpec } from './tools';
 import type { WeeklyService } from '../weekly/service';
+import { NO_DIR } from '../weeklyReport/service';
 import type { StudyService } from '../study/service';
 import type { NewsService } from '../news/service';
 import type { WeatherService } from '../weather/service';
@@ -40,8 +41,8 @@ export interface DashboardIpcDeps {
   openExternal: (url: string) => Promise<void>;
   /** 툴 파일 고르기 대화상자. 취소면 null */
   pickToolFile: () => Promise<string | null>;
-  /** 스터디 폴더 고르기 대화상자. 취소면 null */
-  pickFolder: () => Promise<string | null>;
+  /** 폴더 고르기 대화상자(기본 제목: 스터디 폴더). 취소면 null */
+  pickFolder: (title?: string) => Promise<string | null>;
   /** 설정이 바뀐 뒤(뉴스 키워드 → 다시 받기, 스터디 폴더 → 다시 감시, 방송) */
   afterSettings: (changed: keyof DashboardSettings) => void;
   /** 주간 파일을 쓴 뒤 방송 */
@@ -50,6 +51,8 @@ export interface DashboardIpcDeps {
   exists?: (p: string) => boolean;
   /** 주간 파일을 쓰면 안 되는 이유(위키 「없음」 · 위키 폴더 없음). 쓸 수 있으면 null */
   weeklyWriteBlock?: () => string | null;
+  /** 주간보고 초안 만들고 열기 — 만든 파일 경로 */
+  report?: (monday: string) => Promise<{ file: string }>;
 }
 
 type Register = (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => void;
@@ -125,6 +128,20 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
     return wrote(d.weekly.carry(requireMonday(monday), refs.map(requireRef)));
   });
   handle(C.weeklyHideCarry, (_e, monday): WeeklyView => wrote(d.weekly.hideCarry(requireMonday(monday))));
+  // 주간보고 초안 — 저장 폴더가 없어졌으면 다시 고르게 하고 기억한 뒤 한 번 더. 취소면 빈 경로
+  handle(C.weeklyReport, async (_e, monday): Promise<{ file: string }> => {
+    const m = requireMonday(monday);
+    if (!d.report) throw new Error('주간보고를 쓸 수 없습니다');
+    try {
+      return await d.report(m);
+    } catch (err) {
+      if ((err as Error)?.message !== NO_DIR) throw err;
+      const dir = await d.pickFolder('주간보고 저장 폴더 고르기');
+      if (!dir) return { file: '' };
+      save({ reportDir: dir }, 'reportDir');
+      return d.report(m);
+    }
+  });
 
   // ---- 대시보드 설정
   const save = (patch: Partial<DashboardSettings>, changed: keyof DashboardSettings): DashboardSettings => {

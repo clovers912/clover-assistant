@@ -608,6 +608,7 @@ const api: RadarAPI = {
   weeklyRemove: (monday: string, ref: WeeklyLineRef) => invoke<WeeklyView>(D.weeklyRemove, monday, ref),
   weeklyCarry: (monday: string, refs: WeeklyLineRef[]) => invoke<WeeklyView>(D.weeklyCarry, monday, refs),
   weeklyHideCarry: (monday: string) => invoke<WeeklyView>(D.weeklyHideCarry, monday),
+  weeklyReport: (monday: string) => invoke<{ file: string }>(D.weeklyReport, monday),
   getDashboard: () => invoke<DashboardSettings>(D.getDashboard),
   setGreetingName: (name: string) => invoke<DashboardSettings>(D.setGreetingName, name),
   setNewsKeywords: (list: string[]) => invoke<DashboardSettings>(D.setNewsKeywords, list),

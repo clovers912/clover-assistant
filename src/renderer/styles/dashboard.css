@@ -64,6 +64,10 @@
   position: relative;
 }
 
+/* 머리 단추가 둘(이번 주로 · 주간보고)이면 첫 단추만 오른쪽으로 민다 */
+.dash-link + .dash-link { margin-left: 6px; }
+.dash-link:disabled { opacity: 0.6; cursor: progress; }
+
 .dash-problem {
   margin: 0 0 8px;
   padding: 6px 10px;
@@ -80,6 +84,7 @@
 .tg::after,
 .carry button::after,
 .todo-del::after,
+.todo-pen::after,
 .dot-btn::after,
 .plus::after {
   content: '';
@@ -434,8 +439,25 @@
   opacity: 0;
 }
 
+/* 고치기(연필) — × 처럼 줄에 올리면 보인다. 두 번 눌러 고치기는 그대로 */
+.todo-pen {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  padding: 0 4px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.todo-pen:hover { color: var(--clover); }
+
 .ck:hover .todo-del,
-.todo-del:focus-visible { opacity: 1; }
+.todo-del:focus-visible,
+.ck:hover .todo-pen,
+.todo-pen:focus-visible { opacity: 1; }
 
 .add { margin-top: 6px; }
 

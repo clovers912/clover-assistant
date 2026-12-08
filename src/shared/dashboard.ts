@@ -9,6 +9,10 @@ export interface DashboardSettings {
   studyDir: string;
   tools: ToolEntry[];
   show: Record<CalendarKind, boolean>;
+  /** 주간보고 초안 C열 담당자 */
+  reportOwner: string;
+  /** 주간보고 초안 저장 폴더 */
+  reportDir: string;
 }
 
 export const GREETING_NAME_MAX = 20;

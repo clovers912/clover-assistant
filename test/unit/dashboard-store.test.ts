@@ -71,6 +71,13 @@ describe('DashboardStore', () => {
     expect(s.get()).toEqual(FORK_SEED);
     expect(fs.readdirSync(dir).some((f) => f.includes('.broken-'))).toBe(true);
   });
+  it('주간보고 칸이 없는 예전 파일은 시드 값으로 채운다', () => {
+    const { reportOwner: _o, reportDir: _d, ...old } = FORK_SEED;
+    fs.writeFileSync(file, JSON.stringify(old));
+    const s = new DashboardStore(file, FORK_SEED).get();
+    expect(s.reportOwner).toBe('윤영욱');
+    expect(s.reportDir).toBe('D:\\윤영욱\\다운로드\\윤영욱2\\95_일정관리');
+  });
   it('시드 뒤 tools 를 비우면 다시 채우지 않는다', () => {
     new DashboardStore(file, FORK_SEED).update({ tools: [] });
     expect(new DashboardStore(file, FORK_SEED).get().tools).toEqual([]);

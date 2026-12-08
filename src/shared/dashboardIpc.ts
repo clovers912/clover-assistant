@@ -8,6 +8,7 @@ export const DASHBOARD_IPC = {
   weeklyRemove: 'radar:weeklyRemove',
   weeklyCarry: 'radar:weeklyCarry',
   weeklyHideCarry: 'radar:weeklyHideCarry',
+  weeklyReport: 'radar:weeklyReport',
   getDashboard: 'radar:getDashboard',
   setGreetingName: 'radar:setGreetingName',
   setNewsKeywords: 'radar:setNewsKeywords',

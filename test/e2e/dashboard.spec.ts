@@ -115,6 +115,31 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
     await full.getByTestId('nav-calendar').click();
   });
 
+  test('연필 단추로 할 일 문구 고치기 → 주간 파일에 반영', async () => {
+    const item = full.getByTestId('weekly-item');
+    await item.hover();
+    await item.getByTestId('weekly-edit-btn').click();
+    const edit = full.getByTestId('weekly-edit');
+    await expect(edit).toBeFocused();
+    await edit.fill('원고 최종 확정');
+    await edit.press('Enter');
+    await expect(item).toContainText('원고 최종 확정');
+    await expect.poll(() => fs.readFileSync(sandbox.file(WEEK_FILE), 'utf8')).toContain('- [x] 원고 최종 확정');
+  });
+
+  test('주간보고 버튼 → 초안 엑셀이 생기고 열림 · 두 번째는 _2', async () => {
+    const log = path.join(sandbox.data, 'open-log.jsonl');
+    const opened = (): string => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
+    const dir = path.join(sandbox.data, 'report');
+    await full.getByTestId('weekly-report').click();
+    await expect.poll(opened).toContain('주간보고초안_12월2주차.xlsx');
+    expect(fs.existsSync(path.join(dir, '주간보고초안_12월2주차.xlsx'))).toBe(true);
+    await expect(full.getByTestId('weekly-report')).toBeEnabled();
+    await full.getByTestId('weekly-report').click();
+    await expect.poll(opened).toContain('주간보고초안_12월2주차_2.xlsx');
+    await expect(full.getByTestId('weekly-problem')).toHaveCount(0);
+  });
+
   test('날짜 한 번 누르기 = 그 주 고르기 · 이번 주로', async () => {
     await full.locator('[data-testid="cal-day"][data-date="2026-12-16"]').click({ position: { x: 10, y: 60 } });
     await expect(full.getByTestId('weekly-panel')).toHaveAttribute('data-monday', '2026-12-14');

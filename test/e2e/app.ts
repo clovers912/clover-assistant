@@ -183,6 +183,9 @@ export async function launchApp({
   env.WIKI_RADAR_USER_DATA = userDataDir;
   // 대기열(queue.json)·실행 기록도 임시 폴더에. 셸에서 물려받은 WIKI_RADAR_DATA 가 실제 폴더를 가리켜도 덮어쓴다.
   env.WIKI_RADAR_DATA = dataDir ?? userDataDir;
+  // 주간보고 초안 저장 폴더도 데이터 폴더 안에(실제 95_일정관리 에 쓰지 않는다)
+  env.WIKI_RADAR_REPORT_DIR = path.join(env.WIKI_RADAR_DATA, 'report');
+  fs.mkdirSync(env.WIKI_RADAR_REPORT_DIR, { recursive: true });
   if (wikiVia === 'settings') {
     // 환경 변수 대신 점검 화면에서 고른 폴더로(app-settings.json). 파일은 여기서 쓰므로 형식이 늘 맞다
     delete env.WIKI_RADAR_WIKI;

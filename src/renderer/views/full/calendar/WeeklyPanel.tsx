@@ -4,7 +4,9 @@ import { useState, type FormEvent, type KeyboardEvent, type ReactElement } from 
 import type { WeeklyItem, WeeklyLineRef, WeeklyView } from '../../../../shared/weekly';
 import { WEEKLY_TEXT_MAX } from '../../../../shared/weekly';
 import { cls } from '../../../lib/cls';
+import { IconPen } from '../../../components/Icons';
 import { orderWeekly } from '../../../lib/weekly';
+import { errorText } from '../../../lib/snapshot';
 import { useDashboardPiece } from '../../../hooks/useDashboardPiece';
 
 function shortRange(monday: string, sunday: string): string {
@@ -27,6 +29,8 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek }: WeeklyPanelProps
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ line: number; text: string; value: string } | null>(null);
   const [picking, setPicking] = useState<Set<number> | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [reportProblem, setReportProblem] = useState<string | null>(null);
   const view = piece.value && piece.value.week.monday === monday ? piece.value : null;
   if (!view && !piece.error) return <section className="dash-card todo" data-testid="weekly-panel" aria-busy="true" />;
 
@@ -55,7 +59,22 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek }: WeeklyPanelProps
     }
   };
 
+  // 주간보고 초안(설계 2026-12-08): main 이 엑셀을 만들어 연다. 실패 문장은 문제 줄에
+  const makeReport = async () => {
+    if (reporting || !window.radar.weeklyReport) return;
+    setReporting(true);
+    setReportProblem(null);
+    try {
+      await window.radar.weeklyReport(monday);
+    } catch (err) {
+      setReportProblem(errorText(err));
+    } finally {
+      setReporting(false);
+    }
+  };
+
   const items = view ? orderWeekly(view.items) : [];
+  const problem = view?.problem ?? piece.error ?? reportProblem;
   const carry = view?.carry && view.carry.items.length > 0 ? view.carry : null;
   const isThis = monday === thisMonday;
 
@@ -69,10 +88,20 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek }: WeeklyPanelProps
             이번 주로
           </button>
         )}
+        <button
+          type="button"
+          className="dash-link"
+          data-testid="weekly-report"
+          disabled={reporting}
+          title="이 주의 데일리 붙여넣기 초안 엑셀을 만들어 엽니다"
+          onClick={() => void makeReport()}
+        >
+          {reporting ? '만드는 중…' : '주간보고'}
+        </button>
       </h2>
-      {(view?.problem || piece.error) && (
+      {problem && (
         <p className="dash-problem" role="status" data-testid="weekly-problem">
-          {view?.problem ?? piece.error}
+          {problem}
         </p>
       )}
       {carry && picking === null && (
@@ -157,6 +186,18 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek }: WeeklyPanelProps
                 {it.text}
                 {it.carriedTo && <span className="todo-carried"> → {it.carriedTo}</span>}
               </span>
+            )}
+            {editing?.line !== it.line && (
+              <button
+                type="button"
+                className="todo-pen"
+                data-testid="weekly-edit-btn"
+                aria-label={`${it.text} 고치기`}
+                title="고치기"
+                onClick={() => setEditing({ line: it.line, text: it.text, value: it.text })}
+              >
+                <IconPen size={14} />
+              </button>
             )}
             <button type="button" className="todo-del" data-testid="weekly-del" aria-label={`${it.text} 지우기`} onClick={() => run((api) => api.weeklyRemove?.(monday, refOf(it)))}>
               ×

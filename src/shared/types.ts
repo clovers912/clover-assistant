@@ -2052,6 +2052,8 @@ export interface RadarAPI {
   weeklyRemove?(monday: string, ref: WeeklyLineRef): Promise<WeeklyView>;
   weeklyCarry?(monday: string, refs: WeeklyLineRef[]): Promise<WeeklyView>;
   weeklyHideCarry?(monday: string): Promise<WeeklyView>;
+  /** 주간보고 초안 엑셀을 만들어 연다 — 만든 파일 경로(폴더 고르기를 취소하면 빈 문자열) */
+  weeklyReport?(monday: string): Promise<{ file: string }>;
   getDashboard?(): Promise<DashboardSettings>;
   setGreetingName?(name: string): Promise<DashboardSettings>;
   setNewsKeywords?(list: string[]): Promise<DashboardSettings>;

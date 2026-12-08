@@ -107,6 +107,7 @@ import { DashboardStore, FORK_SEED } from './dashboard/store';
 import { launchTool } from './dashboard/tools';
 import { TOOL_EXTS } from '../shared/dashboard';
 import { WeeklyService } from './weekly/service';
+import { makeWeeklyReport } from './weeklyReport/service';
 import { weekOf } from '../shared/weekly';
 import { StudyService } from './study/service';
 import { NewsService, nextNewsHop } from './news/service';
@@ -387,7 +388,9 @@ function start(): void {
     ? new DashboardStore(
         path.join(dataDir, 'dashboard.json'),
         // 시험 모드: 실제 스터디 폴더·툴을 시드로 넣지 않는다
-        testModeEnv ? { ...FORK_SEED, studyDir: process.env.WIKI_RADAR_STUDY_DIR ?? '', tools: [] } : FORK_SEED,
+        testModeEnv
+          ? { ...FORK_SEED, studyDir: process.env.WIKI_RADAR_STUDY_DIR ?? '', tools: [], reportOwner: '홍길동', reportDir: process.env.WIKI_RADAR_REPORT_DIR ?? '' }
+          : FORK_SEED,
       )
     : null;
   const firstToday = dashboardStore ? dashboardStore.markLaunch(getToday()) : true;
@@ -2171,11 +2174,28 @@ function start(): void {
                   const r = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
                   return r.canceled ? null : r.filePaths[0] ?? null;
                 },
-                pickFolder: async () => {
-                  const options: Electron.OpenDialogOptions = { title: '스터디 폴더 고르기', properties: ['openDirectory'] };
+                pickFolder: async (title = '스터디 폴더 고르기') => {
+                  const options: Electron.OpenDialogOptions = { title, properties: ['openDirectory'] };
                   const owner = BrowserWindow.getFocusedWindow();
                   const r = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
                   return r.canceled ? null : r.filePaths[0] ?? null;
+                },
+                // 주간보고 초안(설계 2026-12-08): 주간 할 일 · 업무 달력 · 지난 초안 → 엑셀을 만들고 연다
+                report: async (monday) => {
+                  const r = await makeWeeklyReport(
+                    {
+                      weekly: weeklyService,
+                      calendar: calendarService ?? undefined,
+                      dir: () => dashboardStore.get().reportDir,
+                      owner: () => dashboardStore.get().reportOwner,
+                      madeFile: path.join(dataDir, 'weekly-report-made.json'),
+                    },
+                    monday,
+                  );
+                  if (logOpenInTest('report', r.file)) return r;
+                  const err = await shell.openPath(r.file);
+                  if (err) throw new Error('초안은 만들었지만 엑셀로 열지 못했습니다');
+                  return r;
                 },
                 afterSettings: (changed) => {
                   if (changed === 'newsKeywords') void newsService.refresh();

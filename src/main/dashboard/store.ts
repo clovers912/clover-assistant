@@ -13,6 +13,8 @@ export const FORK_SEED: DashboardSettings = {
     { id: 'seed-check', name: '점검 실행', path: 'D:\\윤영욱\\다운로드\\윤영욱2\\00_AILAB\\점검실행.bat' },
   ],
   show: { work: true, personal: true },
+  reportOwner: '윤영욱',
+  reportDir: 'D:\\윤영욱\\다운로드\\윤영욱2\\95_일정관리',
 };
 
 interface StoredFile extends DashboardSettings { lastLaunch?: string }
@@ -44,6 +46,8 @@ function normalize(raw: unknown, seed: DashboardSettings): StoredFile | null {
       work: typeof show.work === 'boolean' ? show.work : seed.show.work,
       personal: typeof show.personal === 'boolean' ? show.personal : seed.show.personal,
     },
+    reportOwner: typeof o.reportOwner === 'string' ? o.reportOwner : seed.reportOwner,
+    reportDir: typeof o.reportDir === 'string' ? o.reportDir : seed.reportDir,
   };
   if (typeof o.lastLaunch === 'string') out.lastLaunch = o.lastLaunch;
   return out;
