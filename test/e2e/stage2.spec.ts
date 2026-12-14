@@ -26,6 +26,7 @@ import {
   windowVisibility,
   type AppLogs,
   type WikiSandbox,
+  openTasksPage,
 } from './app';
 import { WIKI_MENU_ENABLED } from '../../src/shared/fork';
 
@@ -437,7 +438,7 @@ test.describe('처리 결과 저장과 위키 반영(가짜 claude ok)', () => {
   // (c)는 맨 뒤에 둔다: 직렬 묶음이라 앞 시험이 실패하면 뒤가 건너뛰어지는데, 되돌리기가 실패해도 반영(d)·콘솔 확인은 따로 되게 한다.
   test('(c) 되돌리기(open)로 위임 로그에서 회수하면 목록에 다시 나온다', async () => {
     // 내 일 아님으로 바꾼 항목은 목록에서 빠지고 화면에 되돌리기 버튼이 없으므로, 화면이 저장에 쓰는 것과 같은 API 로 되돌린다
-    await full.getByTestId(TID.navTasks).click();
+    await openTasksPage(full);
     const out: SaveResultOutput = await full.evaluate(
       (taskId) => window.radar.saveResult({ taskId, status: 'open', reflect: false }),
       SERVER_QUOTE_ID,

@@ -2,6 +2,7 @@
 /** 대시보드 IPC 채널(main ↔ renderer). 이벤트는 dashboardEvent 하나에 kind 를 싣는다 */
 export const DASHBOARD_IPC = {
   getWeekly: 'radar:getWeekly',
+  getWeeklyHistory: 'radar:getWeeklyHistory',
   weeklyAdd: 'radar:weeklyAdd',
   weeklySetDone: 'radar:weeklySetDone',
   weeklyEdit: 'radar:weeklyEdit',
@@ -26,9 +27,11 @@ export const DASHBOARD_IPC = {
   openNews: 'radar:openNews',
   getTrends: 'radar:getTrends',
   openTrend: 'radar:openTrend',
+  getTarot: 'radar:getTarot',
+  drawTarot: 'radar:drawTarot',
   /** main → renderer 이벤트 */
   dashboardEvent: 'radar:dashboardEvent',
 } as const;
 
-export type DashboardEventKind = 'weekly' | 'dashboard' | 'study' | 'news' | 'greeting' | 'trends';
-export const DASHBOARD_EVENT_KINDS: readonly DashboardEventKind[] = ['weekly', 'dashboard', 'study', 'news', 'greeting', 'trends'];
+export type DashboardEventKind = 'weekly' | 'dashboard' | 'study' | 'news' | 'greeting' | 'trends' | 'tarot';
+export const DASHBOARD_EVENT_KINDS: readonly DashboardEventKind[] = ['weekly', 'dashboard', 'study', 'news', 'greeting', 'trends', 'tarot'];

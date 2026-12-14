@@ -15,8 +15,9 @@ import {
 import type { GreetingView } from '../../shared/greeting';
 import type { NewsView } from '../../shared/news';
 import type { TrendsView } from '../../shared/trends';
+import type { TarotView } from '../../shared/tarot';
 import { STUDY_FILE_RE, type StudyView } from '../../shared/study';
-import { weekOf, weeklyTextProblem, type WeeklyLineRef, type WeeklyView } from '../../shared/weekly';
+import { weekOf, weeklyTextProblem, type WeeklyHistoryWeek, type WeeklyLineRef, type WeeklyView } from '../../shared/weekly';
 import type { DashboardStore } from './store';
 import { launchSpecOf, toolPathProblem, type LaunchSpec } from './tools';
 import type { WeeklyService } from '../weekly/service';
@@ -24,6 +25,7 @@ import { NO_DIR } from '../weeklyReport/service';
 import type { StudyService } from '../study/service';
 import type { NewsService } from '../news/service';
 import type { TrendsService } from '../trends/service';
+import type { TarotService } from '../tarot/service';
 import type { WeatherService } from '../weather/service';
 import { DASHBOARD_IPC } from '../../shared/dashboardIpc';
 
@@ -31,12 +33,14 @@ export { DASHBOARD_IPC, DASHBOARD_EVENT_KINDS, type DashboardEventKind } from '.
 
 
 export interface DashboardIpcDeps {
-  weekly: Pick<WeeklyService, 'view' | 'add' | 'setDone' | 'edit' | 'remove' | 'carry' | 'hideCarry'>;
+  weekly: Pick<WeeklyService, 'view' | 'history' | 'add' | 'setDone' | 'edit' | 'remove' | 'carry' | 'hideCarry'>;
   store: Pick<DashboardStore, 'get' | 'update'>;
   study: Pick<StudyService, 'view' | 'resolve'>;
   news: Pick<NewsService, 'view' | 'linkOf'>;
   /** 지금 뜨는 검색어(없으면 빈 목록) */
   trends?: Pick<TrendsService, 'view' | 'linkOf'>;
+  /** 오늘의 타로(사이드바 — 없으면 뽑을 수 없음) */
+  tarot?: Pick<TarotService, 'view' | 'draw'>;
   weather: Pick<WeatherService, 'current'>;
   /** 앱을 띄울 때 그날 첫 실행이었나 */
   firstToday: () => boolean;
@@ -118,6 +122,7 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
 
   // ---- 주간 할 일
   handle(C.getWeekly, (_e, monday): WeeklyView => d.weekly.view(requireMonday(monday)));
+  handle(C.getWeeklyHistory, (_e, monday): WeeklyHistoryWeek[] => d.weekly.history(requireMonday(monday)));
   handle(C.weeklyAdd, (_e, monday, text): WeeklyView => (canWrite(), wrote(d.weekly.add(requireMonday(monday), requireText(text)))));
   handle(C.weeklySetDone, (_e, monday, ref, done): WeeklyView => {
     if (typeof done !== 'boolean') throw bad('완료 여부');
@@ -244,5 +249,12 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
     const link = d.trends?.linkOf(id) ?? null;
     if (!link || !link.startsWith('https://news.google.com/')) throw new Error('열 수 없는 검색어입니다');
     await d.openExternal(link);
+  });
+
+  // ---- 오늘의 타로 — 인자 없음. 뽑기는 main 이 하고 하루 한 장으로 묶는다
+  handle(C.getTarot, (): TarotView | null => d.tarot?.view() ?? null);
+  handle(C.drawTarot, (): TarotView => {
+    if (!d.tarot) throw new Error('타로를 뽑을 수 없습니다');
+    return d.tarot.draw();
   });
 }

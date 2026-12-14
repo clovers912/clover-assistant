@@ -102,7 +102,8 @@ import { MineService, mineDataDir } from './mine/service';
 import { SERVER_FLAGS_FILE, ServerFlagsReader } from './mail/serverFlags';
 import { MAIL_KEY_RE } from './wiki/checkbox';
 import { MIRROR_REL, mirrorRange, renderMirror, writeMirror } from './calendar/mirror';
-import { AUTO_REPLY_DONE_ENABLED, CALENDAR_ENABLED } from '../shared/fork';
+import { AUTO_REPLY_DONE_ENABLED, CALENDAR_ENABLED, MORNING_AGENDA_ENABLED, URGENT_NOTIFY_ENABLED } from '../shared/fork';
+import { agendaOf } from './notify/agenda';
 import { DashboardStore, FORK_SEED } from './dashboard/store';
 import { launchTool } from './dashboard/tools';
 import { TOOL_EXTS } from '../shared/dashboard';
@@ -112,6 +113,7 @@ import { weekOf } from '../shared/weekly';
 import { StudyService } from './study/service';
 import { NewsService, nextNewsHop } from './news/service';
 import { TrendsService, nextTrendsHop } from './trends/service';
+import { TarotService } from './tarot/service';
 import { TRENDS_REFRESH_MS } from '../shared/trends';
 import { WeatherService } from './weather/service';
 import { spawn } from 'node:child_process';
@@ -427,6 +429,9 @@ function start(): void {
         now: () => new Date(),
         onChange: () => broadcastDashboard('trends'),
       })
+    : null;
+  const tarotService = dashboardStore
+    ? new TarotService({ file: path.join(dataDir, 'tarot.json'), today: getToday, onChange: () => broadcastDashboard('tarot') })
     : null;
   let trendsTimer: NodeJS.Timeout | null = null;
   if (trendsService) {
@@ -2051,6 +2056,17 @@ function start(): void {
       onInbox,
       log: (message) => console.warn(`${LOG} ${message}`),
       probe: quietProbe,
+      urgent: URGENT_NOTIFY_ENABLED,
+      ...(MORNING_AGENDA_ENABLED && calendarService
+        ? {
+            agenda: (today: string) =>
+              agendaOf({
+                today,
+                events: calendarService.view({ from: today, to: today }).events,
+                show: dashboardStore?.get().show,
+              }),
+          }
+        : {}),
     });
     // 인스턴스 이벤트를 받지 못한 활성화(알림 센터에서 나중에 누름 등)도 받는다(2.12단계 §3-5). 시험 모드는 실제 알림이 없다
     if (!testMode && process.platform === 'win32') {
@@ -2169,6 +2185,7 @@ function start(): void {
                 study: studyService,
                 news: newsService,
                 ...(trendsService ? { trends: trendsService } : {}),
+                ...(tarotService ? { tarot: tarotService } : {}),
                 weather: weatherService,
                 firstToday: () => firstToday,
                 launch: async (spec) => {

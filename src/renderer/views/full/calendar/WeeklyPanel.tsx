@@ -22,9 +22,16 @@ export interface WeeklyPanelProps {
   /** 오늘이 속한 주의 월요일 */
   thisMonday: string;
   onThisWeek: () => void;
+  /**
+   * 사이드바판(2026-12-14): 머리는 「이번 주 할 일 N/M」, 주 고르기·주간보고 단추 없음. 줄 고치기·지우기·가져오기는 같다
+   */
+  variant?: 'dashboard' | 'sidebar';
+  /** 체크(완료 표시)를 바꾸는 순간 — 사이드바 화분·호랑이가 반응한다 */
+  onCheck?: (done: boolean) => void;
 }
 
-export function WeeklyPanel({ monday, thisMonday, onThisWeek }: WeeklyPanelProps): ReactElement | null {
+export function WeeklyPanel({ monday, thisMonday, onThisWeek, variant = 'dashboard', onCheck }: WeeklyPanelProps): ReactElement | null {
+  const side = variant === 'sidebar';
   const piece = useDashboardPiece<WeeklyView>('weekly', (api) => api.getWeekly?.(monday), [monday]);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ line: number; text: string; value: string } | null>(null);
@@ -32,7 +39,7 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek }: WeeklyPanelProps
   const [reporting, setReporting] = useState(false);
   const [reportProblem, setReportProblem] = useState<string | null>(null);
   const view = piece.value && piece.value.week.monday === monday ? piece.value : null;
-  if (!view && !piece.error) return <section className="dash-card todo" data-testid="weekly-panel" aria-busy="true" />;
+  if (!view && !piece.error) return <section className={cls('dash-card todo', side && 'todo--sidebar')} data-testid="weekly-panel" aria-busy="true" />;
 
   const run = (call: Parameters<typeof piece.run>[0]) => void piece.run(call);
   const add = (e: FormEvent) => {
@@ -79,7 +86,17 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek }: WeeklyPanelProps
   const isThis = monday === thisMonday;
 
   return (
-    <section className="dash-card todo" data-testid="weekly-panel" data-monday={monday} aria-labelledby="weekly-title">
+    <section className={cls('dash-card todo', side && 'todo--sidebar')} data-testid="weekly-panel" data-monday={monday} data-variant={variant} aria-labelledby="weekly-title">
+      {side ? (
+        <h2 id="weekly-title" className="dash-h">
+          이번 주 할 일
+          {view && view.items.length > 0 && (
+            <span className="range" data-testid="weekly-count">
+              {view.items.filter((it) => it.done).length}/{view.items.length}
+            </span>
+          )}
+        </h2>
+      ) : (
       <h2 id="weekly-title" className="dash-h">
         {view?.week.label ?? '주간 할 일'}
         {view && <span className="range">· {shortRange(view.week.monday, view.week.sunday)}</span>}
@@ -99,6 +116,7 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek }: WeeklyPanelProps
           {reporting ? '만드는 중…' : '주간보고'}
         </button>
       </h2>
+      )}
       {problem && (
         <p className="dash-problem" role="status" data-testid="weekly-problem">
           {problem}
@@ -168,7 +186,11 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek }: WeeklyPanelProps
               className="box"
               checked={it.done}
               aria-label={`${it.text} ${it.done ? '완료 취소' : '완료'}`}
-              onChange={(e) => run((api) => api.weeklySetDone?.(monday, refOf(it), e.target.checked))}
+              onChange={(e) => {
+                const done = e.target.checked;
+                onCheck?.(done);
+                run((api) => api.weeklySetDone?.(monday, refOf(it), done));
+              }}
             />
             {editing?.line === it.line ? (
               <input

@@ -1,6 +1,6 @@
 // 알림 N1 단위 시험 공용 도구(2.9단계 §12-2): 가짜 시계·가짜 저장소·스냅샷·VOC 보드 만들기. electron 없음.
 import { loadConfig, parseLocalDateTime } from '../../src/main/config';
-import { NotifyService, type ToastRequest } from '../../src/main/notify/service';
+import { NotifyService, type NotifyServiceOptions, type ToastRequest } from '../../src/main/notify/service';
 import { emptyNotifyState, type NotifyState } from '../../src/main/notify/store';
 import { defaultNotifySettings } from '../../src/shared/notify';
 import type { InboxState, NotifySettings, Snapshot, Task, VocBoard, VocLane, VocTicket } from '../../src/shared/types';
@@ -71,7 +71,10 @@ export function board(
 }
 
 /** 가짜 시계·저장소·Windows 알림으로 만든 NotifyService */
-export function harness(start = '2026-09-23T09:10', opts: { toastMode?: InboxState['toastMode'] } = {}) {
+export function harness(
+  start = '2026-09-23T09:10',
+  opts: { toastMode?: InboxState['toastMode']; agenda?: NotifyServiceOptions['agenda']; urgent?: boolean } = {},
+) {
   const h = {
     now: at(start),
     saved: null as NotifyState | null,
@@ -118,6 +121,8 @@ export function harness(start = '2026-09-23T09:10', opts: { toastMode?: InboxSta
         return h.probeAvailable ? { available: true, quns: h.quns } : { available: false, problem: '시험' };
       },
     },
+    ...(opts.agenda ? { agenda: opts.agenda } : {}),
+    ...(opts.urgent !== undefined ? { urgent: opts.urgent } : {}),
   });
   return h;
 }

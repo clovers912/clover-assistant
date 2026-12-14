@@ -10,7 +10,6 @@ export const FORK_SEED: DashboardSettings = {
   studyDir: 'D:\\윤영욱\\다운로드\\윤영욱2\\00_AILAB\\05_개인\\STUDY\\AI논문브리핑\\briefings',
   tools: [
     { id: 'seed-web', name: '관리업무 상황판', path: 'D:\\윤영욱\\다운로드\\윤영욱2\\00_AILAB\\웹실행.bat' },
-    { id: 'seed-check', name: '점검 실행', path: 'D:\\윤영욱\\다운로드\\윤영욱2\\00_AILAB\\점검실행.bat' },
   ],
   show: { work: true, personal: true },
   reportOwner: '윤영욱',

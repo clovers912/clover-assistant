@@ -14,7 +14,9 @@ import {
   weekOf,
   weeklyHeader,
   weeklyTextProblem,
+  WEEKLY_HISTORY_WEEKS,
   type WeekRef,
+  type WeeklyHistoryWeek,
   type WeeklyItem,
   type WeeklyLineRef,
   type WeeklyView,
@@ -86,6 +88,27 @@ export class WeeklyService {
     const p = problem ?? readProblem;
     if (p) v.problem = p;
     return v;
+  }
+
+  /**
+   * 그 주 앞 최대 WEEKLY_HISTORY_WEEKS 주의 완료 수(오래된 주가 먼저). 파일이 없는 주는 뺀다.
+   * 읽기만 한다 — 사이드바 「들판」(2026-12-14)
+   */
+  history(monday: string): WeeklyHistoryWeek[] {
+    const week = this.weekFor(monday);
+    const out: WeeklyHistoryWeek[] = [];
+    for (let n = WEEKLY_HISTORY_WEEKS; n >= 1; n--) {
+      const w = weekOf(shiftWeek(week.monday, -n));
+      let text: string;
+      try {
+        text = fs.readFileSync(this.abs(w), 'utf8');
+      } catch {
+        continue;
+      }
+      const items = parseWeekly(text);
+      out.push({ id: w.id, label: w.label, monday: w.monday, done: items.filter((it) => it.done).length, total: items.length });
+    }
+    return out;
   }
 
   // ---- 쓰기

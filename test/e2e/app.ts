@@ -9,6 +9,8 @@ import { createHash } from 'node:crypto';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { SMTPServer } from 'smtp-server';
 import type { WindowMode } from '../../src/shared/types';
+import { TASKS_MENU_ENABLED } from '../../src/shared/fork';
+import { FOCUS_TASKS_VIEW } from '../../src/shared/ipc';
 
 export const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 export const FIXTURE_WIKI = path.join(PROJECT_ROOT, 'test', 'fixtures', 'wiki');
@@ -855,4 +857,13 @@ export async function closeApp(
     if (vocFiles) removeDir(vocFiles.root);
     sandboxes.get(app)?.dispose();
   }
+}
+
+/**
+ * 풀스크린 할 일 화면으로. 메뉴 「할 일」이 숨겨진 포크(TASKS_MENU_ENABLED=false)에서는
+ * 사이드바의 「할 일 전체 보기」와 같은 길(setMode('full', FOCUS_TASKS_VIEW))로 연다.
+ */
+export async function openTasksPage(full: Page): Promise<void> {
+  if (TASKS_MENU_ENABLED) await full.getByTestId('nav-tasks').click();
+  else await full.evaluate((v) => window.radar.setMode('full', v), FOCUS_TASKS_VIEW);
 }

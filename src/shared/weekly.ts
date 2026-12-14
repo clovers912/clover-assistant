@@ -5,6 +5,19 @@ export const WEEKLY_DIR = '_private/mgmt/주간';
 export const WEEKLY_TEXT_MAX = 200;
 export const WEEKLY_CARRY_LOOKBACK = 8;
 
+/** 사이드바 「들판」이 보여 주는 지난 주 수(2026-12-14) */
+export const WEEKLY_HISTORY_WEEKS = 8;
+
+/** 지난 한 주의 완료 수(사이드바 들판 — 주간 파일에서 다시 센다) */
+export interface WeeklyHistoryWeek {
+  id: string;
+  /** '12월 2주차' */
+  label: string;
+  monday: string;
+  done: number;
+  total: number;
+}
+
 export interface WeekRef {
   /** 'YYYY-MM-N' (목요일 기준 달) */
   id: string;

@@ -86,6 +86,7 @@ describe('DashboardStore', () => {
     expect(FORK_SEED.greetingName).toBe('영욱');
     expect(FORK_SEED.newsKeywords).toEqual(['HRD', '기업교육', '이러닝', '생성형 AI']);
     expect(FORK_SEED.show).toEqual({ work: true, personal: true });
-    expect(FORK_SEED.tools.map((t) => t.name)).toEqual(['관리업무 상황판', '점검 실행']);
+    // 「점검 실행」은 2026-12-09 소유자 결정(「웹실행만 남기자」 — 둘을 구분하지 못함)으로 뺐다
+    expect(FORK_SEED.tools.map((t) => t.name)).toEqual(['관리업무 상황판']);
   });
 });

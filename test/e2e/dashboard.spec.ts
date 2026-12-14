@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../src/shared/fork';
-import { closeApp, launchSandboxApp, windowByMode, windowVisibility, type WikiSandbox } from './app';
+import { closeApp, launchSandboxApp, windowByMode, windowVisibility, type WikiSandbox, openTasksPage } from './app';
 
 const TODAY = '2026-12-10';
 const WEEK_FILE = '_private/mgmt/주간/2026-12-2주.md';
@@ -39,6 +39,8 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
     await expect(full.locator('#weekly-title')).toContainText('12월 2주차');
     // 옛 「이번 달 일정」 막대 자리에 「지금 뜨는 검색어」(2026-12-08). 시험 모드는 바깥에 나가지 않아 못 받음 문구
     await expect(full.getByTestId('density-chart')).toHaveCount(0);
+    // 메뉴 「할 일」은 숨김(소유자 결정 2026-12-14) — 화면은 openTasksPage 로 연다
+    await expect(full.getByTestId('nav-tasks')).toHaveCount(0);
     await expect(full.getByTestId('trends-card')).toContainText('지금 뜨는 검색어');
     await expect(full.getByTestId('trends-empty')).toHaveText('검색어를 못 받았습니다', { timeout: 15_000 });
   });
@@ -46,6 +48,8 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
   test('글꼴: 인사 큰 글씨는 내장 주아체, 본문은 내장 Pretendard(맑은 고딕으로 떨어지지 않음)', async () => {
     const r = await full.evaluate(async () => {
       await document.fonts.ready;
+      // 굵은 글씨는 화면에 쓰인 곳이 있어야 내려받는다 — 메뉴 「할 일」 숫자를 숨긴 뒤(2026-12-14) 첫 화면엔 없을 수 있어 직접 불러 본다
+      await document.fonts.load('700 22px Pretendard', '이번 주');
       const big = document.querySelector('[data-testid="hello-greeting"]') as HTMLElement;
       const used = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family}:${f.weight}`);
       return {
@@ -85,7 +89,7 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
   });
 
   test('할 일 정리: 두 개 골라 한 번에 완료 → 목록에서 빠지고 위키에 완료로', async () => {
-    await full.getByTestId('nav-tasks').click();
+    await openTasksPage(full);
     await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'tasks');
     await full.getByTestId('pick-start').click();
     await expect(full.getByTestId('pick-bar')).toBeVisible();
@@ -113,7 +117,7 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
     await full.getByTestId('weekly-item').locator('input[type="checkbox"]').check();
     await expect(full.getByTestId('weekly-item')).toHaveAttribute('data-done', 'true');
     await expect.poll(() => fs.readFileSync(sandbox.file(WEEK_FILE), 'utf8')).toContain('- [x] 원고 확정');
-    await full.getByTestId('nav-tasks').click();
+    await openTasksPage(full);
     await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'tasks');
     await expect(full.getByText('원고 확정')).toHaveCount(0);
     await full.getByTestId('nav-calendar').click();

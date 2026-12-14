@@ -2,12 +2,13 @@
 // 이 파일은 순수 타입만 둔다(런타임 코드 없음). 바꿀 때는 세 쪽을 함께 고친다.
 
 import type { CalendarKind, CalendarRange, CalendarView, MineItem } from './calendar';
-import type { WeeklyLineRef, WeeklyView } from './weekly';
+import type { WeeklyHistoryWeek, WeeklyLineRef, WeeklyView } from './weekly';
 import type { DashboardSettings } from './dashboard';
 import type { StudyView } from './study';
 import type { GreetingView } from './greeting';
 import type { NewsView } from './news';
 import type { TrendsView } from './trends';
+import type { TarotView } from './tarot';
 import type { DashboardEventKind } from './dashboardIpc';
 
 /** 할 일 상태. 기존 `_todo-sync`(build_todo.py·sync_todo.py)와 같은 네 값이다. */
@@ -2047,6 +2048,8 @@ export interface RadarAPI {
 
   // ---- 포크: 대시보드. 옛 preload 에는 없다(화면이 있는지 보고 쓴다)
   getWeekly?(monday: string): Promise<WeeklyView>;
+  /** 지난 주들의 완료 수(사이드바 들판 — 포크 2026-12-14) */
+  getWeeklyHistory?(monday: string): Promise<WeeklyHistoryWeek[]>;
   weeklyAdd?(monday: string, text: string): Promise<WeeklyView>;
   weeklySetDone?(monday: string, ref: WeeklyLineRef, done: boolean): Promise<WeeklyView>;
   weeklyEdit?(monday: string, ref: WeeklyLineRef, text: string): Promise<WeeklyView>;
@@ -2073,6 +2076,9 @@ export interface RadarAPI {
   /** 지금 뜨는 검색어(구글 트렌드 한국) */
   getTrends?(): Promise<TrendsView>;
   openTrend?(id: string): Promise<void>;
+  /** 오늘의 타로(포크 2026-12-14) — 아직 안 뽑았으면 card null. 서비스가 없으면 null */
+  getTarot?(): Promise<TarotView | null>;
+  drawTarot?(): Promise<TarotView>;
   /** 대시보드 조각이 바뀔 때마다(그 조각 이름) */
   onDashboardEvent?(cb: (kind: DashboardEventKind) => void): () => void;
 

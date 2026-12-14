@@ -32,6 +32,7 @@ import {
   type AppLogs,
   type FakeSmtp,
   type WikiSandbox,
+  openTasksPage,
 } from './app';
 import { CALENDAR_ENABLED } from '../../src/shared/fork';
 
@@ -328,7 +329,7 @@ async function fullWindow(a: ElectronApplication): Promise<Page> {
   const full = await windowByMode(a, 'full');
   await sidebar.evaluate(() => window.radar.setMode('full'));
   await expect.poll(() => windowVisibility(a)).toEqual({ sidebar: false, full: true });
-  if (CALENDAR_ENABLED) await full.getByTestId('nav-tasks').click();
+  await openTasksPage(full);
   return full;
 }
 

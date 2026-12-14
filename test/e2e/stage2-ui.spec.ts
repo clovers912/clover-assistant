@@ -22,8 +22,9 @@ import {
   windowVisibility,
   type AppLogs,
   type WikiSandbox,
+  openTasksPage,
 } from './app';
-import { WIKI_MENU_ENABLED, CALENDAR_ENABLED } from '../../src/shared/fork';
+import { WIKI_MENU_ENABLED, CALENDAR_ENABLED, TASKS_MENU_ENABLED } from '../../src/shared/fork';
 
 test.skip(!WIKI_MENU_ENABLED, '위키 메뉴·반영 대기열은 숨긴 판(src/shared/fork.ts WIKI_MENU_ENABLED)');
 
@@ -166,7 +167,7 @@ test.describe('2단계 화면 회귀(알림 자리·초점·일부만 저장·�
     full = await windowByMode(app, 'full');
     await sidebar.evaluate(() => window.radar.setMode('full'));
     await expect.poll(() => windowVisibility(app)).toEqual({ sidebar: false, full: true });
-    if (CALENDAR_ENABLED) await full.getByTestId('nav-tasks').click();
+    await openTasksPage(full);
   });
 
   test.afterEach(async ({}, testInfo) => {
@@ -307,7 +308,8 @@ test.describe('2단계 화면 회귀(알림 자리·초점·일부만 저장·�
   });
 
   test('기타 구간 항목을 고른 채 반영 대기에 다녀와도 초점은 그 줄 — Enter 로 선택이 바뀌지 않는다', async () => {
-    await full.getByTestId('nav-tasks').click();
+    test.skip(!TASKS_MENU_ENABLED, '이 PC 에서는 메뉴 「할 일」을 숨긴다(소유자 결정 2026-12-14) — 메뉴 단추 키보드 시험');
+    await openTasksPage(full);
     const toggle = full.getByTestId('bucket-other').locator('.bucket-toggle');
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');

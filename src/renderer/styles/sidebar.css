@@ -158,3 +158,276 @@
 .sb-status--changes .sb-status-item:not(.sb-status-item--voc) > .icon {
   display: none;
 }
+
+/* ── 사이드바 정원(포크 2026-12-14): 이번 주 할 일 · 클로버 화분 · 호랑이 — 위키 할 일 목록 자리 ── */
+.sb-garden-wrap {
+  flex-grow: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 10px 10px;
+}
+
+.todo--sidebar.dash-card {
+  padding: 12px 12px 10px;
+  box-shadow: 0 2px 6px rgba(120, 85, 50, 0.12);
+}
+.todo--sidebar .dash-h { font-size: 14px; margin-bottom: 4px; }
+.todo--sidebar .ck { min-height: 36px; padding: 2px; font-size: 13px; }
+.todo--sidebar .add input { min-height: 36px; font-size: 13px; }
+.todo--sidebar .carry { font-size: 12px; }
+
+.sb-garden {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  padding: 10px 12px 6px;
+  box-shadow: 0 2px 6px rgba(120, 85, 50, 0.12);
+}
+.sb-garden-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 화분 */
+.sb-pot { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.sb-pot-plants {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  min-height: 34px;
+  max-width: 150px;
+  flex-wrap: wrap-reverse;
+  margin-bottom: -4px;
+}
+.sb-pot-plant { display: inline-flex; transform-origin: 50% 100%; }
+.sb-pot-plant.is-new { animation: pot-pop 0.6s cubic-bezier(.3, 1.6, .5, 1); }
+.sb-pot-more { font-size: 11px; color: var(--ink-2); align-self: center; margin-right: 2px; }
+.sb-pot-sprout { font-size: 11.5px; color: var(--ink-2); padding-bottom: 8px; }
+.sb-pot[data-four] .sb-pot-plant:last-child { filter: drop-shadow(0 0 4px rgba(255, 214, 102, 0.9)); }
+@keyframes pot-pop {
+  0% { transform: scale(0.2) rotate(-20deg); opacity: 0; }
+  70% { transform: scale(1.25) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* 호랑이 */
+.sb-tiger-box { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
+.sb-tiger {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.sb-tiger:focus-visible { outline: 2px solid var(--clover-deep); outline-offset: 2px; border-radius: 14px; }
+.sb-tiger-img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.sb-tiger:hover .sb-tiger-img { animation: tiger-wiggle 0.9s ease-in-out infinite; }
+.sb-tiger.is-jump .sb-tiger-img { animation: tiger-jump 0.7s cubic-bezier(.3, .7, .4, 1); }
+.sb-tiger.is-night .sb-tiger-img { filter: saturate(0.8); transform: rotate(-6deg) translateY(3px); }
+
+.sb-tiger-sweat {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  width: 9px;
+  height: 13px;
+  background: #8fc3e8;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  animation: tiger-sweat 2.4s ease-in infinite;
+}
+@keyframes tiger-sweat {
+  0%, 40% { transform: translateY(0); opacity: 0; }
+  55% { opacity: 1; }
+  100% { transform: translateY(10px); opacity: 0; }
+}
+.sb-tiger-sparkle i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: #ffd666;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: tiger-twinkle 1.8s ease-in-out infinite;
+}
+.sb-tiger-sparkle i:nth-child(1) { top: 2px; left: 4px; }
+.sb-tiger-sparkle i:nth-child(2) { top: 14px; right: 0; animation-delay: 0.6s; }
+.sb-tiger-sparkle i:nth-child(3) { bottom: 18px; left: -2px; animation-delay: 1.2s; width: 6px; height: 6px; }
+@keyframes tiger-twinkle {
+  0%, 100% { transform: scale(0.4); opacity: 0.2; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+.sb-tiger-zzz {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  font-family: 'Jua', var(--font-sans, sans-serif);
+  font-size: 15px;
+  color: var(--sky-ink);
+  animation: tiger-zzz 3s ease-in-out infinite;
+}
+.sb-tiger-zzz small { font-size: 11px; margin-left: 1px; vertical-align: super; }
+@keyframes tiger-zzz {
+  0%, 100% { transform: translateY(0); opacity: 0.5; }
+  50% { transform: translateY(-4px); opacity: 1; }
+}
+
+.sb-tiger-talk {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  max-width: 190px;
+  margin: 0;
+  padding: 7px 10px;
+  background: var(--butter);
+  color: var(--butter-ink);
+  border-radius: 12px 12px 4px 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 2px 6px rgba(120, 85, 50, 0.16);
+  animation: tiger-talk-in 0.25s ease-out;
+  z-index: 1;
+}
+@keyframes tiger-talk-in {
+  from { transform: translateY(4px) scale(0.95); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* 화분 아래 줄 · 들판 */
+.sb-garden-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  margin-top: 4px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.sb-garden-field-link { display: inline-flex; align-items: center; gap: 2px; color: var(--clover-deep); font-weight: 600; }
+.sb-garden-foot[aria-expanded='true'] .sb-garden-field-link svg { transform: rotate(90deg); }
+.sb-field { list-style: none; margin: 2px 0 4px; padding: 0; display: grid; gap: 2px; }
+.sb-field-week { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 6px; font-size: 11.5px; min-height: 22px; }
+.sb-field-label { color: var(--ink-2); }
+.sb-field-plants { display: inline-flex; align-items: center; gap: 1px; }
+.sb-field-more, .sb-field-none { color: var(--ink-2); font-size: 11px; }
+.sb-field-num { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sb-field-empty { margin: 2px 0 6px; font-size: 11.5px; color: var(--ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-pot-plant.is-new,
+  .sb-tiger .sb-tiger-img,
+  .sb-tiger-sweat,
+  .sb-tiger-sparkle i,
+  .sb-tiger-zzz,
+  .sb-tiger-talk { animation: none !important; }
+}
+
+/* 오늘의 타로(2026-12-14) — 뒤집힌 카드(클로버 무늬)를 누르면 한 바퀴 돌며 앞면 */
+.sb-tarot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(120, 85, 50, 0.18);
+}
+.sb-tarot-card {
+  flex: none;
+  width: 50px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  background: none;
+  perspective: 400px;
+  cursor: pointer;
+}
+.sb-tarot-card.is-open { cursor: default; }
+.sb-tarot-card:focus-visible { outline: 2px solid var(--clover-deep); outline-offset: 2px; border-radius: 8px; }
+.sb-tarot-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(.3, .7, .4, 1);
+}
+.sb-tarot-card.is-open .sb-tarot-inner { transform: rotateY(180deg); }
+.sb-tarot-card:not(.is-open):hover .sb-tarot-inner { transform: translateY(-3px) rotate(-3deg); }
+.sb-tarot-back,
+.sb-tarot-front {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  backface-visibility: hidden;
+  box-shadow: 0 2px 5px rgba(120, 85, 50, 0.22);
+}
+.sb-tarot-back {
+  background:
+    radial-gradient(circle at 50% 50%, #fffaf2 0 15px, transparent 16px),
+    repeating-linear-gradient(45deg, #4f9a73 0 6px, #5aa67e 6px 12px);
+  border: 2px solid #fffaf2;
+}
+.sb-tarot-front {
+  transform: rotateY(180deg);
+  border: 2px solid #fffaf2;
+  gap: 3px;
+}
+.sb-tarot-roman { font-family: 'Jua', sans-serif; font-size: 17px; line-height: 1; }
+.sb-tarot-star {
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  opacity: 0.55;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+.sb-tarot-name { font-size: 9.5px; font-weight: 700; line-height: 1.15; text-align: center; padding: 0 3px; word-break: keep-all; }
+.sb-tarot-card.is-flipping .sb-tarot-inner { animation: tarot-hop 0.6s ease-out; }
+@keyframes tarot-hop {
+  0% { translate: 0 0; }
+  40% { translate: 0 -8px; }
+  100% { translate: 0 0; }
+}
+.sb-tarot-text { min-width: 0; }
+.sb-tarot-title { margin: 0 0 3px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sb-tarot-kw { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; }
+.sb-tarot-line { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink); word-break: keep-all; }
+.sb-tarot-hint { margin: 0; font-size: 13px; font-weight: 700; }
+.sb-tarot-hint span { font-size: 11.5px; font-weight: 400; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) {
+  .sb-tarot-inner { transition: none; }
+  .sb-tarot-card.is-flipping .sb-tarot-inner { animation: none; }
+}
+
+/* 풀스크린 왼쪽 메뉴 아래(2026-12-14): 화분 + 오늘의 카드 — 메뉴 폭 216 */
+.nav-garden {
+  margin: 0 4px;
+  padding: 12px 10px 10px;
+  background: var(--surface);
+  border-radius: var(--r-md, 14px);
+  box-shadow: 0 2px 6px rgba(120, 85, 50, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.nav-garden .sb-pot-plants { max-width: 160px; }
+.nav-garden-cap { margin: 4px 0 0; text-align: center; font-size: 11.5px; color: var(--ink-2); }
+.sb-tarot--compact { align-items: flex-start; gap: 8px; }
+.sb-tarot--compact .sb-tarot-card { width: 42px; height: 64px; }
+.sb-tarot--compact .sb-tarot-roman { font-size: 14px; }
+.sb-tarot--compact .sb-tarot-name { font-size: 8.5px; }
+.sb-tarot--compact .sb-tarot-title { font-size: 12.5px; gap: 4px; }
+.sb-tarot--compact .sb-tarot-line { font-size: 11.5px; }

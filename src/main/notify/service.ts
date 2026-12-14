@@ -42,6 +42,7 @@ import {
   type BundleLabel,
   type UrgentSignal,
 } from './rules';
+import { agendaText, type MorningAgenda } from './agenda';
 import { quietReasonOf } from './quiet';
 import type { QunsProbe } from './qunsProbe';
 import { assignSignals, dueSignals, morningCounts, morningDue, slaSignals, stillActive } from './signals';
@@ -91,6 +92,13 @@ export interface NotifyServiceOptions {
   log?: (message: string) => void;
   /** 전체 화면·발표 중 감지(2.12단계 §4-2). 없으면 QUNS 를 보지 않는다(설정 조용한 시간만) */
   probe?: QunsProbe;
+  /**
+   * 아침 요약을 캘린더판(오늘 일정 이름 — agenda.ts)으로 만든다(포크). 일정이 없는 날은 알림함 항목도 만들지 않는다.
+   * 없거나 null 을 돌려주면 예전 숫자 요약(할 일 탭·VOC)
+   */
+  agenda?: (today: string) => MorningAgenda | null;
+  /** 긴급 알림(오늘 마감 · SLA · 새 배정)을 만드나. 기본 참 — 포크는 끈다(「일별이 최소 단위」, 2026-12-14) */
+  urgent?: boolean;
 }
 
 const LABEL_OF_KEY: readonly [RegExp, BundleLabel][] = [
@@ -332,10 +340,13 @@ export class NotifyService {
       const family = `morning:${today}`;
       st.families[family] = { rank: 1, at: nowIso };
       const mode = settings.kinds.morning;
-      if (mode !== 'off') {
+      const agenda = mode !== 'off' ? this.agendaFor(today) : null;
+      // 캘린더판은 일정이 없으면 아무것도 남기지 않는다(「급한 것 없음」이 날마다 쌓이던 것 — 2026-12-14)
+      if (mode !== 'off' && !(agenda && agenda.events.length === 0)) {
         const counts = morningCounts(this.snapshot, this.board, today);
         const numbers = { ...counts, deferred: this.deferredSinceLastMorning(st, foldedIds), snoozed: foldedMorning };
-        const full = morningText(numbers, false);
+        const textOf = (hide: boolean) => (agenda ? agendaText(agenda, hide) : morningText(numbers, hide));
+        const full = textOf(false);
         const item = this.makeItem({
           key: family,
           family,
@@ -343,7 +354,7 @@ export class NotifyService {
           grade: 'today',
           title: full.title,
           body: full.body,
-          target: 'view:tasks',
+          target: agenda ? 'view:calendar' : 'view:tasks',
           createdAt: nowIso,
         });
         created.push(item);
@@ -359,7 +370,7 @@ export class NotifyService {
               morningItemId: item.id,
             };
           } else {
-            const text = morningText(numbers, settings.hideContent);
+            const text = textOf(settings.hideContent);
             const req: ToastRequest = {
               title: text.title,
               body: text.body,
@@ -378,14 +389,15 @@ export class NotifyService {
 
     // ② 긴급 신호
     const signals: UrgentSignal[] = [];
-    if (this.snapshot) {
+    const urgent = this.opts.urgent !== false;
+    if (urgent && this.snapshot) {
       const due = dueSignals(this.snapshot, now);
       if (due) {
         dropVanished(st.families, new Set(['due']), due.present, today);
         signals.push(...due.signals);
       }
     }
-    if (this.board && this.board.state === 'ok') {
+    if (urgent && this.board && this.board.state === 'ok') {
       const sla = slaSignals(this.board);
       dropVanished(st.families, new Set(['vocSla']), sla.present, today);
       signals.push(...sla.signals);
@@ -555,6 +567,17 @@ export class NotifyService {
    * 지난 아침 요약 뒤 보류(deferred) 항목 수. 이번 요약의 「나중에」로 접은 항목(exclude)과 아직 미룬 항목은 뺀다
    * — 한 항목을 「보류」와 「나중에」로 두 번 세지 않게(2.12단계 §3-4)
    */
+  /** 캘린더판 아침 요약 재료. 읽다 실패하면 예전 숫자 요약으로(알림 판정을 멈추지 않는다) */
+  private agendaFor(today: string): MorningAgenda | null {
+    if (!this.opts.agenda) return null;
+    try {
+      return this.opts.agenda(today);
+    } catch (err) {
+      this.opts.log?.(`아침 요약 재료(오늘 일정)를 읽지 못해 숫자 요약으로: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
+  }
+
   private deferredSinceLastMorning(st: NotifyState, exclude: ReadonlySet<string>): number {
     const lastMorning = st.items
       .filter((i) => i.kind === 'morning')

@@ -22,7 +22,13 @@ export const CALENDAR_ENABLED = true;
  */
 export const WIKI_MENU_ENABLED = false;
 
-export const WIKI_MENU_OFF = '위키 반영은 쓰지 않습니다(이 PC 설정)';
+/**
+ * 풀스크린 왼쪽 메뉴의 「할 일」. 소유자 결정 2026-12-14(「잘 안 쓰게 된다 — 일단 숨겨놓고」): 메뉴 단추만 숨긴다.
+ * 화면·핸들러는 그대로 두어 사이드바 항목·메일·맥락에서 할 일을 누르면 지금처럼 할 일 화면이 열린다.
+ */
+export const TASKS_MENU_ENABLED = false;
+
+export const WIKI_MENU_OFF ='위키 반영은 쓰지 않습니다(이 PC 설정)';
 
 /** 반영 대기열에 넣는 main 핸들러의 문지기 */
 export function requireWikiMenuEnabled(enabled: boolean = WIKI_MENU_ENABLED): void {
@@ -46,3 +52,19 @@ export const MAIL_SEND_OPTIONAL = true;
  * POP3 미설정을 「고칠 문제」로 세지 않는다(설정 「메일 받기」 탭 점을 뺀다). 점검 화면에는 「쓰지 않음」으로 남는다.
  */
 export const MAIL_RECEIVE_OPTIONAL = true;
+
+/**
+ * 알림은 하루 한 번 아침 요약만. 소유자 결정 2026-12-14(「일별이 나의 최소 단위」 · 「항목만 중요해」 · VOC SLA 는 「내 업무랑 전혀 상관없어」):
+ * 아침 요약을 오늘 캘린더 일정의 이름으로 만들고(누르면 대시보드 — 「캘린더 알림만, 주간 할 일은 항상 있을 거 같아」),
+ * 일정이 없는 날은 만들지 않으며,
+ * 낮 동안의 긴급 알림(할 일 오늘 마감 · VOC SLA · VOC 새 배정)은 만들지 않는다.
+ */
+export const MORNING_AGENDA_ENABLED = true;
+export const URGENT_NOTIFY_ENABLED = false;
+
+/**
+ * 사이드바 정원. 소유자 결정 2026-12-14(「빼버리고 채워」 · 레퍼런스 1·2번 「같이 진행」): 위키 할 일 목록 자리를
+ * 이번 주 할 일(주간 파일) · 클로버 화분 · 호랑이로 채우고, 상태 줄의 VOC 칸을 뺀다. 목록 코드는 남기고 입구만 닫는다.
+ * 설계 docs/superpowers/specs/2026-12-14-sidebar-garden-design.md
+ */
+export const SIDEBAR_GARDEN_ENABLED = true;

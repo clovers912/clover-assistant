@@ -150,6 +150,7 @@ function parseArgs(argv) {
     views: [...DEFAULT_VIEWS],
     task: undefined,
     sampleQueue: false,
+    tarot: undefined,
     sampleMail: false,
     sampleChanges: false,
     sampleSettings: false,
@@ -188,6 +189,7 @@ function parseArgs(argv) {
       viewsGiven = true;
     } else if (key === '--task') opts.task = take();
     else if (key === '--sample-queue') opts.sampleQueue = true;
+    else if (key === '--tarot') opts.tarot = Number(take());
     else if (key === '--sample-mail') opts.sampleMail = true;
     else if (key === '--sample-changes') opts.sampleChanges = true;
     else if (key === '--sample-settings') opts.sampleSettings = true;
@@ -205,6 +207,7 @@ function parseArgs(argv) {
   opts.vocMode ??= opts.views.includes('voc-login') ? 'login' : 'ok';
   if (!fs.existsSync(opts.wiki) || !fs.statSync(opts.wiki).isDirectory()) fail(`위키 폴더가 없습니다: ${opts.wiki}`);
   if (opts.today !== undefined && !isValidDate(opts.today)) fail(`--today 는 YYYY-MM-DD 여야 합니다: ${opts.today}`);
+  if (opts.tarot !== undefined && !(Number.isInteger(opts.tarot) && opts.tarot >= 0 && opts.tarot <= 21)) fail('--tarot 는 0~21 이어야 합니다');
   if (!fs.existsSync(BUILD_MAIN)) fail(`빌드 산출물이 없습니다: ${BUILD_MAIN}\n먼저 \`npm run package\` 를 실행하세요.`);
   // npm start 가 덮어쓴 개발 빌드는 개발 서버 주소를 띄운다 — 서버가 없으면 그 주소의 다른 앱이 뜬다(test/e2e/app.ts 와 같은 검사).
   const dev = /["'`](http:\/\/localhost:\d+)["'`]/.exec(fs.readFileSync(BUILD_MAIN, 'utf8'));
@@ -1262,6 +1265,8 @@ async function main() {
     const items = kw.map(([keyword, traffic], i) => ({ id: i.toString(16).padStart(16, '0'), keyword, traffic, news: { title: `${keyword} 관련 표본 기사 제목`, source: '표본' } }));
     fs.writeFileSync(path.join(userDataDir, 'trends-cache.json'), JSON.stringify({ items, fetchedAt: new Date().toISOString() }));
   }
+  // 사이드바 오늘의 타로(2026-12-14): --tarot N 이면 그날 그 카드를 뽑아 둔 상태로 찍는다(--today 필요)
+  if (opts.tarot !== undefined && opts.today) fs.writeFileSync(path.join(userDataDir, 'tarot.json'), JSON.stringify({ date: opts.today, card: opts.tarot }));
   // 메일 현황: 실제 %LOCALAPPDATA%\wiki-radar-mail 을 읽지 않게 임시 폴더로
   env.WIKI_RADAR_MAIL_DATA = path.join(userDataDir, 'mail-data');
   // claude 는 가짜(반영은 실패만 하는 모드)로 막아 둔다 — 스크린샷 도구가 진짜 claude 를 부를 일은 없다.

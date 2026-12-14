@@ -9,10 +9,16 @@ import { getRadar } from '../../../api';
 import { IconCheck, IconClose, IconRefresh } from '../../../components/Icons';
 import { LoadingState } from '../../../components/StateMessage';
 import { cls } from '../../../lib/cls';
+import { URGENT_NOTIFY_ENABLED } from '../../../../shared/fork';
 import { NOTIFY_KINDS, NOTIFY_MODES, NOTIFY_MODE_LABEL, NOTIFY_ROW_LABEL, normalizeNotifySettings, notifyDraftProblem } from '../../../lib/inbox';
 
 /** 화면에 보이는 알림 종류 — 공개판은 VOC 알림을 가린다(src/shared/edition.ts) */
-const SHOWN_KINDS = FEATURES.voc ? NOTIFY_KINDS : NOTIFY_KINDS.filter((k) => k !== 'vocSla' && k !== 'vocAssign');
+// 포크는 긴급 알림을 만들지 않는다(URGENT_NOTIFY_ENABLED, 2026-12-14) — 아침 요약 줄만 남긴다
+const SHOWN_KINDS = !URGENT_NOTIFY_ENABLED
+  ? NOTIFY_KINDS.filter((k) => k === 'morning')
+  : FEATURES.voc
+    ? NOTIFY_KINDS
+    : NOTIFY_KINDS.filter((k) => k !== 'vocSla' && k !== 'vocAssign');
 import { errorText } from '../../../lib/snapshot';
 
 type NotifyApi = Pick<RadarAPI, 'getNotifySettings' | 'saveNotifySettings' | 'getShellSettings' | 'saveShellSettings'>;

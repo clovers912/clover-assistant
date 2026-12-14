@@ -7,12 +7,13 @@ import { FEATURES } from '../shared/edition';
 import type { CalendarKind, CalendarRange, CalendarView, MineItem } from '../shared/calendar';
 import { IPC, type IpcReply } from '../shared/ipc';
 import { DASHBOARD_EVENT_KINDS, DASHBOARD_IPC as D, type DashboardEventKind } from '../shared/dashboardIpc';
-import type { WeeklyLineRef, WeeklyView } from '../shared/weekly';
+import type { WeeklyHistoryWeek, WeeklyLineRef, WeeklyView } from '../shared/weekly';
 import type { DashboardSettings } from '../shared/dashboard';
 import type { StudyView } from '../shared/study';
 import type { GreetingView } from '../shared/greeting';
 import type { NewsView } from '../shared/news';
 import type { TrendsView } from '../shared/trends';
+import type { TarotView } from '../shared/tarot';
 import type {
   ContextInfo,
   KnowledgeSummary,
@@ -603,6 +604,7 @@ const api: RadarAPI = {
   addToCalendar: (title: string, date: string) => invoke<void>(IPC.addToCalendar, title, date),
   // 포크: 대시보드
   getWeekly: (monday: string) => invoke<WeeklyView>(D.getWeekly, monday),
+  getWeeklyHistory: (monday: string) => invoke<WeeklyHistoryWeek[]>(D.getWeeklyHistory, monday),
   weeklyAdd: (monday: string, text: string) => invoke<WeeklyView>(D.weeklyAdd, monday, text),
   weeklySetDone: (monday: string, ref: WeeklyLineRef, done: boolean) => invoke<WeeklyView>(D.weeklySetDone, monday, ref, done),
   weeklyEdit: (monday: string, ref: WeeklyLineRef, text: string) => invoke<WeeklyView>(D.weeklyEdit, monday, ref, text),
@@ -627,6 +629,8 @@ const api: RadarAPI = {
   openNews: (id: string) => invoke<void>(D.openNews, id),
   getTrends: () => invoke<TrendsView>(D.getTrends),
   openTrend: (id: string) => invoke<void>(D.openTrend, id),
+  getTarot: () => invoke<TarotView | null>(D.getTarot),
+  drawTarot: () => invoke<TarotView>(D.drawTarot),
   onDashboardEvent,
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),

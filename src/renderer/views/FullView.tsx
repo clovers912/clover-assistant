@@ -120,7 +120,8 @@ import type { TeamTaskFormProps } from './full/TeamTaskForm';
 import { INITIAL_TEAM_SELECTION, TeamTasksView, type TeamSelection } from './full/TeamTasksView';
 import { VocView, type VocTarget } from './full/VocView';
 import { FEATURES } from '../../shared/edition';
-import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
+import { CALENDAR_ENABLED, SIDEBAR_GARDEN_ENABLED, TASKS_MENU_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
+import { NavGarden } from './sidebar/SidebarGarden';
 import { useWeekEvents } from '../hooks/useCalendar';
 import { CalendarPage } from './full/calendar/CalendarPage';
 import { ToolsPage } from './full/ToolsPage';
@@ -233,6 +234,7 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
             </button>
           </li>
         )}
+        {TASKS_MENU_ENABLED && (
         <li>
           <button
             type="button"
@@ -256,6 +258,7 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
             )}
           </button>
         </li>
+        )}
         {CALENDAR_ENABLED && (
           <li>
             <button
@@ -442,6 +445,7 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
       </>
       )}
       <div className="nav-foot">
+        {SIDEBAR_GARDEN_ENABLED && CALENDAR_ENABLED && <NavGarden today={today} />}
         {snapshot?.partial && <PartialNote />}
         {snapshot && snapshot.warnings.length > 0 && <Warnings warnings={snapshot.warnings} />}
         {snapshot && (

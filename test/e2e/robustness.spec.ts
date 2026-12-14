@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { FIXTURE_WIKI, closeApp, launchApp, treeDigest, watchLogs, windowByMode, type AppLogs } from './app';
+import { FIXTURE_WIKI, closeApp, launchApp, treeDigest, watchLogs, windowByMode, type AppLogs, openTasksPage } from './app';
 import { CALENDAR_ENABLED } from '../../src/shared/fork';
 
 const TODAY = '2026-09-23';
@@ -200,7 +200,7 @@ test('감시 중에도 하위 폴더가 있는 폴더의 이름을 바꿀 수 �
   fs.renameSync(at(wiki, 'wiki-renamed'), at(wiki, 'wiki'));
   fs.renameSync(at(wiki, 'wiki/topics2'), at(wiki, 'wiki/topics'));
   const full = await windowByMode(app, 'full');
-  if (CALENDAR_ENABLED) await full.getByTestId('nav-tasks').dispatchEvent('click');
+  await openTasksPage(full);
   await expect(full.getByTestId('bucket-other')).toHaveAttribute('data-count', '10', { timeout: 15_000 });
   await expect(full.getByTestId('bucket-overdue')).toHaveAttribute('data-count', '5');
   await expect(full.getByTestId('bucket-thisWeek')).toHaveAttribute('data-count', '5');
@@ -232,7 +232,7 @@ test('지난 공휴일 이름은 흐려지지 않아 대비 4.5:1 을 넘고, �
   const { app, sidebar } = await launch(FIXTURE_WIKI, '2026-10-06');
   await expect(sidebar.getByTestId('week-track')).toBeVisible();
   const full = await windowByMode(app, 'full');
-  if (CALENDAR_ENABLED) await full.getByTestId('nav-tasks').dispatchEvent('click');
+  await openTasksPage(full);
   for (const page of [sidebar, full]) {
     const cell = page.locator('[data-testid="week-day"][data-date="2026-10-05"]');
     await expect(cell).toHaveAttribute('data-holiday', 'true');
@@ -270,7 +270,7 @@ test('긴 공휴일 이름은 짧은 이름으로 보여 잘리지 않고, title
   const { app, sidebar } = await launch(FIXTURE_WIKI, '2026-06-01');
   await expect(sidebar.getByTestId('week-track')).toBeVisible();
   const full = await windowByMode(app, 'full');
-  if (CALENDAR_ENABLED) await full.getByTestId('nav-tasks').dispatchEvent('click');
+  await openTasksPage(full);
   for (const page of [sidebar, full]) {
     const cell = page.locator('[data-testid="week-day"][data-date="2026-06-03"]');
     await expect(cell).toHaveAttribute('title', /전국동시지방선거/);

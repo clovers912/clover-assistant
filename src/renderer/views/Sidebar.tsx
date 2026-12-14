@@ -40,7 +40,8 @@ import { EmptyState, ErrorState, LoadingState, NoticeBar, PartialNote } from '..
 import { BucketHeading, TaskRow } from '../components/TaskRow';
 import { BreakNote, WeekTrack } from '../components/WeekTrack';
 import { UpcomingList } from '../components/UpcomingList';
-import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
+import { CALENDAR_ENABLED, SIDEBAR_GARDEN_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
+import { SidebarGarden } from './sidebar/SidebarGarden';
 import type { SnapshotHook } from '../hooks/useSnapshot';
 import { useWeekEvents } from '../hooks/useCalendar';
 import { useContextInfo } from '../hooks/useContextInfo';
@@ -119,6 +120,10 @@ function SidebarBody({ snapshot, onOpen }: { snapshot: Snapshot; onOpen: (taskId
       {/* 다가오는 일정(포크 — 달력). 꺼져 있으면 지금 사이드바 그대로 */}
       {CALENDAR_ENABLED && <UpcomingList today={week.today} onOpen={() => onOpen(FOCUS_CALENDAR_VIEW)} />}
 
+      {/* 위키 할 일 목록 자리 → 이번 주 할 일 · 화분 · 호랑이(포크 2026-12-14) */}
+      {SIDEBAR_GARDEN_ENABLED && CALENDAR_ENABLED ? (
+        <SidebarGarden today={week.today} eventsToday={weekEvents ? (weekEvents[week.today] ?? 0) : null} />
+      ) : (
       <div className="sb-list scroll">
         {snapshot.partial && <PartialNote />}
         {tasks.length === 0 ? (
@@ -159,6 +164,7 @@ function SidebarBody({ snapshot, onOpen }: { snapshot: Snapshot; onOpen: (taskId
           </>
         )}
       </div>
+      )}
     </>
   );
 }
@@ -491,7 +497,7 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
       <StatusLine
         queueCount={queue.items.length}
         onQueue={openQueue}
-        voc={voc.supported ? { board: voc.board, today, onVoc: openVoc } : undefined}
+        voc={voc.supported && !SIDEBAR_GARDEN_ENABLED ? { board: voc.board, today, onVoc: openVoc } : undefined}
         team={teamBadge ? { ...teamBadge, onOpen: openSetup } : undefined}
         showQueue={WIKI_MENU_ENABLED}
         changes={wikiInfo && !wikiInfo.unavailable && WIKI_MENU_ENABLED ? { info: wikiInfo, onOpen: openChanges } : undefined}

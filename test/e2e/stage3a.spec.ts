@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { WIKI_MENU_ENABLED, CALENDAR_ENABLED } from '../../src/shared/fork';
-import { FIXTURE_TEAM_WIKI, FIXTURE_WIKI, closeApp, createWikiSandbox, launchApp, treeDigest, watchLogs, windowByMode, type AppLogs, type WikiSandbox } from './app';
+import { FIXTURE_TEAM_WIKI, FIXTURE_WIKI, closeApp, createWikiSandbox, launchApp, treeDigest, watchLogs, windowByMode, type AppLogs, type WikiSandbox, openTasksPage } from './app';
 
 test.skip(!WIKI_MENU_ENABLED, '위키 메뉴·반영 대기열은 숨긴 판(src/shared/fork.ts WIKI_MENU_ENABLED)');
 
@@ -146,7 +146,7 @@ test('(a)(b)(c)(d)(e)(i)(k) 내비·검색·안전한 미리보기·외부 링�
 
   await test.step('(i) 할 일 화면에서 Ctrl+K → 검색 화면 · 검색 칸 초점', async () => {
     // 포크는 풀스크린 첫 화면이 달력(src/shared/fork.ts) — 할 일 화면으로 옮겨 시작한다
-    if (CALENDAR_ENABLED) await full.getByTestId('nav-tasks').click();
+    await openTasksPage(full);
     await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'tasks');
     await full.locator('body').click({ position: { x: 600, y: 400 } }).catch(() => undefined);
     await full.keyboard.press('Control+K');
@@ -270,7 +270,7 @@ test('(a)(b)(c)(d)(e)(i)(k) 내비·검색·안전한 미리보기·외부 링�
   });
 
   await test.step('(i) 사이드바 창에서 Ctrl+K → 풀스크린 검색', async () => {
-    await full.getByTestId('nav-tasks').click();
+    await openTasksPage(full);
     await full.evaluate(() => window.radar.setMode('sidebar'));
     await expect.poll(async () => sidebar.evaluate(() => document.visibilityState)).toBe('visible');
     await sidebar.locator('body').click({ position: { x: 100, y: 200 } }).catch(() => undefined);

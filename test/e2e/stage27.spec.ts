@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication } from '@playwright/test';
-import { CALENDAR_ENABLED } from '../../src/shared/fork';
-import { FIXTURE_WIKI, closeApp, launchApp, treeDigest, watchLogs, windowByMode, windowVisibility, type AppLogs } from './app';
+import { CALENDAR_ENABLED, TASKS_MENU_ENABLED } from '../../src/shared/fork';
+import { FIXTURE_WIKI, closeApp, launchApp, treeDigest, watchLogs, windowByMode, windowVisibility, type AppLogs, openTasksPage } from './app';
 
 const TODAY = '2026-09-23';
 
@@ -72,13 +72,14 @@ test('고른 위키 폴더가 없으면 처음 실행에 설정 › 점검이 �
   await expect(full.getByTestId('setup-claude')).toHaveAttribute('data-tone', 'ok');
   await expect(full.getByTestId('setup-mail')).toHaveAttribute('data-tone', 'off');
   await expect(full.getByTestId('nav-setup')).toHaveAttribute('data-count', '2');
-  await expect(full.getByTestId('nav-tasks-note')).toHaveText('위키 없음');
+  if (TASKS_MENU_ENABLED) await expect(full.getByTestId('nav-tasks-note')).toHaveText('위키 없음');
+  else await expect(full.getByTestId('nav-tasks')).toHaveCount(0);
 
   await full.getByTestId('setup-done').click();
   await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'voc');
   await expect.poll(() => readSettings(dataDir)).toEqual({ wikiRoot: path.resolve(wiki), setupSeen: true });
   // 할 일 화면은 오류 대신 위키 없음 안내
-  await full.getByTestId('nav-tasks').click();
+  await openTasksPage(full);
   await expect(full.getByTestId('wiki-missing')).toBeVisible();
   expect(logs.rendererErrors).toEqual([]);
 
