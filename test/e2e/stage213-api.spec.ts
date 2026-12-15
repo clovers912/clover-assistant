@@ -28,6 +28,8 @@ import {
   type LaunchOptions,
   type WikiSandbox,
 } from './app';
+import { FEATURES } from '../../src/shared/edition';
+import { REPLY_DRAFT_ENABLED } from '../../src/shared/fork';
 
 const NOW = '2026-09-23T10:00';
 const DR = 'raw/mail/대륙물산/2026/2026-09-21_1100_박담당_자재 단가 문의_d1d2d3.md';
@@ -118,6 +120,7 @@ function expectNoPlaintext(dir: string, needle: string): void {
 }
 
 test('팀 기본값: 칸에 team 출처 · ai 는 버리고 문제로 · 비밀이 든 팀 파일은 쓰지 않고 점검 warn', async () => {
+  test.skip(!FEATURES.teamWiki, '팀 위키(팀 기본값)를 끈 판');
   let page = await start({ teamSettings: { version: 1, mailIn: { host: '127.0.0.1', port: 1100, ssl: false }, mailOut: { host: '127.0.0.1', port: 2525, security: 'starttls' }, ai: { llmUrl: 'http://127.0.0.1:9/v1', model: 'team-model' } } });
   await expect.poll(async () => (await page.evaluate(() => window.radar.getTeamDefaults!({ refresh: true }))).source, { timeout: 15_000 }).toBe('env');
   const mailIn: SettingsSectionView = await page.evaluate(() => window.radar.getSettings!('mailIn'));
@@ -230,6 +233,7 @@ test('.env 예비·옮기기: 출처 .env → [옮기기] 뒤 user, .env 내용�
 });
 
 test('AI: 저장·연결 시험(enable_thinking:false)·틀린 키 · 회신 초안 엔진 local → 가짜 LLM 초안, Claude 는 부르지 않음', async () => {
+  test.skip(!FEATURES.localLlm || !REPLY_DRAFT_ENABLED, '로컬 LLM·회신 초안을 끈 판');
   const { s, model, body } = await fakeLlm({ key: LLM_KEY });
   const claudeLog = path.join(tempDir('wiki-radar-e2e-213-claude-'), 'claude.jsonl');
   const page = await start({ env: { FAKE_CLAUDE_LOG: claudeLog } });
@@ -274,6 +278,7 @@ test('AI: 저장·연결 시험(enable_thinking:false)·틀린 키 · 회신 초
 });
 
 test('AI: 엔진 local 인데 LLM 이 없으면 Claude 로 넘어가지 않고 거부 · 점검 off', async () => {
+  test.skip(!FEATURES.localLlm || !REPLY_DRAFT_ENABLED, '로컬 LLM·회신 초안을 끈 판');
   const claudeLog = path.join(tempDir('wiki-radar-e2e-213-claude-'), 'claude.jsonl');
   const page = await start({ env: { FAKE_CLAUDE_LOG: claudeLog } });
   await expect.poll(async () => (await page.evaluate(() => window.radar.getMailbox!())).state, { timeout: 20_000 }).toBe('ready');
@@ -284,6 +289,7 @@ test('AI: 엔진 local 인데 LLM 이 없으면 Claude 로 넘어가지 않고 �
 });
 
 test('VOC: API 직접 호출(가짜 VOC 서버) — 연결 시험 · 로그아웃이 세션 파일을 지운다', async () => {
+  test.skip(!FEATURES.voc, 'VOC 를 끈 판');
   const state = tempDir('wiki-radar-e2e-213-voc-');
   fs.cpSync(FIXTURE_VOC, state, { recursive: true });
   const { startFakeVocServer } = await imp<{ startFakeVocServer(o: unknown): Promise<{ url: string; close(): Promise<void> }> }>('fake-voc-server.mjs');

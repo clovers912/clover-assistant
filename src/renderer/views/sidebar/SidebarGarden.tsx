@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { POT_MAX_PLANTS, potPlants } from '../../../shared/cloverPot';
 import { tarotCard, type TarotView } from '../../../shared/tarot';
+import { TarotArt } from './TarotArt';
 import { tigerLine, tigerMood } from '../../../shared/tigerTalk';
 import { weekOf, type WeeklyHistoryWeek, type WeeklyView } from '../../../shared/weekly';
 import { CloverLeaves } from '../../components/CloverLeaves';
@@ -100,7 +101,7 @@ export function Tarot({ onDraw, compact = false }: { onDraw?: () => void; compac
           {card && (
             <span className="sb-tarot-front" style={{ background: card.bg, color: card.ink }} aria-hidden="true">
               <span className="sb-tarot-roman">{card.roman}</span>
-              <span className="sb-tarot-star" />
+              <TarotArt no={card.no} size={compact ? 30 : 36} />
               <span className="sb-tarot-name">{card.name}</span>
             </span>
           )}

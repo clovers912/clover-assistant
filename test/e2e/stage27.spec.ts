@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication } from '@playwright/test';
-import { CALENDAR_ENABLED, TASKS_MENU_ENABLED } from '../../src/shared/fork';
+import { CALENDAR_ENABLED, MAIL_SEND_OPTIONAL, TASKS_MENU_ENABLED } from '../../src/shared/fork';
+import { FEATURES } from '../../src/shared/edition';
 import { FIXTURE_WIKI, closeApp, launchApp, treeDigest, watchLogs, windowByMode, windowVisibility, type AppLogs, openTasksPage } from './app';
 
 const TODAY = '2026-09-23';
@@ -70,13 +71,14 @@ test('고른 위키 폴더가 없으면 처음 실행에 설정 › 점검이 �
   await expect(full.getByTestId('setup-wiki')).toContainText('할 일 · 반영 대기 · 메일 회신');
   await expect(full.getByTestId('setup-choose-wiki')).toBeVisible();
   await expect(full.getByTestId('setup-claude')).toHaveAttribute('data-tone', 'ok');
-  await expect(full.getByTestId('setup-mail')).toHaveAttribute('data-tone', 'off');
-  await expect(full.getByTestId('nav-setup')).toHaveAttribute('data-count', '2');
+  // 메일 보내기를 쓰지 않는 판(포크 MAIL_SEND_OPTIONAL)은 「쓰지 않음」 = ok 로 세지 않는다
+  await expect(full.getByTestId('setup-mail')).toHaveAttribute('data-tone', MAIL_SEND_OPTIONAL ? 'ok' : 'off');
+  await expect(full.getByTestId('nav-setup')).toHaveAttribute('data-count', MAIL_SEND_OPTIONAL ? '1' : '2');
   if (TASKS_MENU_ENABLED) await expect(full.getByTestId('nav-tasks-note')).toHaveText('위키 없음');
   else await expect(full.getByTestId('nav-tasks')).toHaveCount(0);
 
   await full.getByTestId('setup-done').click();
-  await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'voc');
+  await expect(full.getByTestId('full')).toHaveAttribute('data-page', FEATURES.voc ? 'voc' : 'mail');
   await expect.poll(() => readSettings(dataDir)).toEqual({ wikiRoot: path.resolve(wiki), setupSeen: true });
   // 할 일 화면은 오류 대신 위키 없음 안내
   await openTasksPage(full);
@@ -115,7 +117,7 @@ test('위키가 있으면 처음 실행에도 사이드바로 뜨고, 내비의 
   // 풀스크린 첫 화면 — 포크는 달력(src/shared/fork.ts)
   await expect(full.getByTestId('full')).toHaveAttribute('data-page', CALENDAR_ENABLED ? 'calendar' : 'tasks');
   // 메일 계정만 없다(테스트 사본에는 _mail-ingest/.env 가 없다)
-  await expect(full.getByTestId('nav-setup')).toHaveAttribute('data-count', '1');
+  await expect(full.getByTestId('nav-setup')).toHaveAttribute('data-count', MAIL_SEND_OPTIONAL ? '0' : '1');
   await full.getByTestId('nav-setup').click();
   await expect(full.getByTestId('setup-view')).toBeVisible();
   await expect(full.getByTestId('setup-wiki')).toHaveAttribute('data-tone', 'ok');

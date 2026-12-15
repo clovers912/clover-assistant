@@ -34,7 +34,7 @@ import {
   type WikiSandbox,
   openTasksPage,
 } from './app';
-import { CALENDAR_ENABLED } from '../../src/shared/fork';
+import { CALENDAR_ENABLED, REPLY_DRAFT_ENABLED, WIKI_MENU_ENABLED } from '../../src/shared/fork';
 
 const TODAY = '2026-09-23';
 const TODO = '_private/mgmt/내 할 일.md';
@@ -336,6 +336,7 @@ async function fullWindow(a: ElectronApplication): Promise<Page> {
 // ---- (a) 초안 → [확인 필요] 거부 → 고쳐서 보내고 저장 ----------------------------------------
 
 test('(a) 회신 켜기 → 초안(confirm) → [확인 필요] 거부 → 고쳐서 완료로 보내고 저장 → 가짜 서버·위키 사본·발송 기록', async () => {
+  test.skip(!REPLY_DRAFT_ENABLED, '회신 초안을 끈 판(포크 2026-10-22) — [초안 만들기]가 흐리다');
   test.setTimeout(180_000);
   smtp = await startFakeSmtp();
   let sandbox: WikiSandbox;
@@ -564,6 +565,7 @@ ${SENT_LINE}$`));
 // ---- (b) 계정 없음 ---------------------------------------------------------------------
 
 test('(b) 메일 계정이 없으면 회신 칸 data-ready=false · [보내고 저장] 막힘 — 초안(ok)은 되고 파일을 쓰지 않는다', async () => {
+  test.skip(!REPLY_DRAFT_ENABLED, '회신 초안을 끈 판(포크 2026-10-22) — [초안 만들기]가 흐리다');
   test.setTimeout(120_000);
   let sandbox: WikiSandbox;
   ({ app, sandbox } = await launchSandboxApp({ today: TODAY, draftMode: 'ok', smtp: 'none' }));
@@ -715,6 +717,7 @@ async function openDialogs(page: Page): Promise<number> {
 }
 
 test('(d) 진행 중으로 보내고 저장 실패(읽기 전용) → 같은 상세에서 회신 칸 닫힘·지난 발송 배지·warn·발송 줄 → 다시 [저장]하면 메모·대기열 reply → 다시 켜서 새 sendId 로 한 통 더', async () => {
+  test.skip(!WIKI_MENU_ENABLED, '위키 반영을 끈 판(포크 2026-12-02) — 「위키 지식에도 반영」 칸이 없다');
   test.setTimeout(180_000);
   smtp = await startFakeSmtp();
   let sandbox: WikiSandbox;
@@ -840,6 +843,7 @@ test('(d) 진행 중으로 보내고 저장 실패(읽기 전용) → 같은 상
 // ---- (e) 초안을 만드는 중 [취소] ----------------------------------------------------------------
 
 test('(e) 초안 중 [취소]: 본문이 비면 바로 되돌리고 초점은 상태 라디오 · 본문이 있으면 되돌리기 확인 중에 초안이 와도 대화상자를 겹치지 않는다', async () => {
+  test.skip(!REPLY_DRAFT_ENABLED, '회신 초안을 끈 판(포크 2026-10-22) — [초안 만들기]가 흐리다');
   test.setTimeout(120_000);
   ({ app } = await launchSandboxApp({ today: TODAY, draftMode: 'slow', draftDelayMs: 2_500, smtp: 'none' }));
   logs = watchLogs(app);

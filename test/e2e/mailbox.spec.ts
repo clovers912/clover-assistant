@@ -22,6 +22,8 @@ import {
   type FakeSmtp,
   type WikiSandbox,
 } from './app';
+import { FEATURES } from '../../src/shared/edition';
+import { REPLY_DRAFT_ENABLED } from '../../src/shared/fork';
 
 /** 대륙물산 메일(dr-1@daeryuk.example)의 메일 ID — 2.15 부터 [할 일로] 는 [mail:: m:<sha1(Message-ID) 앞 16자>] 를 쓴다 */
 const DR_KEY = 'm:bf8c93c59bfbee0e';
@@ -160,7 +162,8 @@ test('(a)(b)(c)(d)(e)(i)(k) 내비·사이드바 · 목록·안전한 본문·�
   await test.step('(a) 내비: 「들어오는 것」 안 [메일]이 [VOC] 위, 수 = 미확인 스레드', async () => {
     const group = full.locator('ul[aria-labelledby="nav-group-incoming"] > li button');
     await expect(group.nth(0)).toHaveAttribute('data-testid', 'nav-mail');
-    await expect(group.nth(1)).toHaveAttribute('data-testid', 'nav-voc');
+    if (FEATURES.voc) await expect(group.nth(1)).toHaveAttribute('data-testid', 'nav-voc');
+    else await expect(full.getByTestId('nav-voc')).toHaveCount(0);
     await expect(full.getByTestId('nav-mail')).toHaveAttribute('aria-current', 'page');
     await expect(full.locator('.titlebar-page')).toHaveText('메일');
     await expect(full.getByTestId('mail-filter-all')).toHaveAttribute('data-count', String(FIXTURE_THREADS));
@@ -195,7 +198,7 @@ test('(a)(b)(c)(d)(e)(i)(k) 내비·사이드바 · 목록·안전한 본문·�
     await expect(hg.getByTestId('mail-chip-task')).toBeVisible();
     await pick(full, '통영공장 CMS 인벤토리');
     // 2.16: 로컬 LLM 이 설정되지 않았으면 분석 자리에 그 이유 한 줄(가짜 결과를 보이지 않는다)
-    await expect(full.getByTestId('mail-analysis-off')).toHaveText('설정 › AI 에서 로컬 LLM 주소·모델을 넣으세요');
+    if (FEATURES.localLlm) await expect(full.getByTestId('mail-analysis-off')).toHaveText('설정 › AI 에서 로컬 LLM 주소·모델을 넣으세요');
     await expect(full.getByTestId('mail-thread-item')).toHaveCount(4);
     await expect(full.getByTestId('mail-links')).toContainText('한결케미칼 통영공장 사용량 미반영 회신');
     await expect(full.getByTestId('btn-mail-task')).toHaveAttribute('data-blocked-reason', /이미 할 일이 있습니다/);
@@ -368,6 +371,7 @@ test('(a)(b)(c)(d)(e)(i)(k) 내비·사이드바 · 목록·안전한 본문·�
 });
 
 test('(f)(h) 메일함 회신(가짜 SMTP — 위키 그대로, 보낸 뒤 처리함) · 할 일로(내 할 일 「메일 회신 대기」 절 끝에 골든 줄)', async () => {
+  test.skip(!REPLY_DRAFT_ENABLED, '회신 초안을 끈 판(포크 2026-10-22)');
   test.setTimeout(150_000);
   const { full } = await start({ smtp: true });
   const wikiBefore = treeDigest(sandbox!.wiki);
@@ -449,6 +453,7 @@ test('(f)(h) 메일함 회신(가짜 SMTP — 위키 그대로, 보낸 뒤 처�
 });
 
 test('(g) VOC 등록: 할 일 없는 메일은 메일만으로(위키 그대로) · 할 일과 연결된 메일은 기존 V3b(할 일 줄에 [voc::])', async () => {
+  test.skip(!FEATURES.voc, 'VOC 를 끈 판');
   test.setTimeout(150_000);
   const { full } = await start({ voc: true });
   const wikiBefore = treeDigest(sandbox!.wiki);

@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { FIXTURE_WIKI, closeApp, launchApp, treeDigest, watchLogs, windowByMode, type AppLogs, openTasksPage } from './app';
-import { CALENDAR_ENABLED } from '../../src/shared/fork';
+import { CALENDAR_ENABLED, SIDEBAR_GARDEN_ENABLED } from '../../src/shared/fork';
 
 const TODAY = '2026-09-23';
 /** 명세 §3 + 2단계 §4-1: 테스트 사본의 열린 할 일 수(5+4+2+2+10) */
@@ -70,6 +70,24 @@ async function launch(wiki: string, today = TODAY): Promise<{ app: ElectronAppli
 
 /** 사이드바에 보이는 할 일 줄 수(지남·이번 주·재촉 구간만 줄로 보인다) */
 const rows = (page: Page) => page.getByTestId('task-row');
+
+/**
+ * 사이드바 구간 수 — 사이드바 정원(포크 2026-12-14)에는 위키 할 일 목록이 없으므로 같은 스냅샷(getSnapshot)의 수로 본다.
+ * 이 시험이 보려는 것은 목록 화면이 아니라 감시가 바뀐 파일을 따라오는지다
+ */
+async function expectBucket(page: Page, bucket: 'overdue' | 'thisWeek', n: number, timeout = 15_000): Promise<void> {
+  if (!SIDEBAR_GARDEN_ENABLED) {
+    await expect(page.getByTestId(`bucket-${bucket}`)).toHaveAttribute('data-count', String(n), { timeout });
+    return;
+  }
+  await expect.poll(() => page.evaluate(async (b) => (await window.radar.getSnapshot()).counts[b], bucket), { timeout }).toBe(n);
+}
+
+/** 사이드바에 보이는 할 일 수(정원이면 스냅샷 전체) · 제목에 text 가 든 할 일 수 */
+async function taskCount(page: Page, text?: string): Promise<number> {
+  if (!SIDEBAR_GARDEN_ENABLED) return text ? rows(page).filter({ hasText: text }).count() : rows(page).count();
+  return page.evaluate(async (t) => (await window.radar.getSnapshot()).tasks.filter((x) => !t || x.title.includes(t)).length, text);
+}
 
 test('아웃바운드 0: 맞춤법 사전을 내려받지 않고 외부 요청이 없다', async () => {
   const { app, logs, sidebar } = await launch(FIXTURE_WIKI);
@@ -166,13 +184,13 @@ test('시작 시 위키 폴더가 없어도 폴더가 생기면 스스로 회복
   copyFixture(wiki);
   await expect(sidebar.getByTestId('wiki-missing')).toHaveCount(0, { timeout: WATCH_RETRY_WAIT_MS });
   await expect(sidebar.getByTestId('snapshot-error')).toHaveCount(0);
-  await expect(sidebar.getByTestId('bucket-overdue')).toHaveAttribute('data-count', '5', { timeout: 15_000 });
-  const before = await rows(sidebar).count();
+  await expectBucket(sidebar, 'overdue', 5);
+  const before = await taskCount(sidebar);
 
   // 그 뒤의 변경도 화면에 반영된다(감시가 붙었다)
   fs.appendFileSync(at(wiki, '_private/mgmt/내 할 일.md'), '\n- [ ] 늦게 붙은 뒤 추가한 할 일 #내할일 [due:: 2026-09-25]\n', 'utf8');
-  await expect(sidebar.getByTestId('bucket-thisWeek')).toHaveAttribute('data-count', '5', { timeout: 15_000 });
-  expect(await rows(sidebar).count()).toBe(before + 1);
+  await expectBucket(sidebar, 'thisWeek', 5);
+  expect(await taskCount(sidebar)).toBe(before + 1);
   expect(logs.rendererErrors).toEqual([]);
 });
 
@@ -180,7 +198,7 @@ test('감시 중에도 하위 폴더가 있는 폴더의 이름을 바꿀 수 �
   const wiki = path.join(tempDir('wiki-radar-e2e-rename-'), 'wiki');
   copyFixture(wiki);
   const { app, sidebar } = await launch(wiki);
-  await expect(sidebar.getByTestId('bucket-overdue')).toHaveAttribute('data-count', '5');
+  await expectBucket(sidebar, 'overdue', 5);
   await sidebar.waitForTimeout(500);
 
   // chokidar 시절에는 wiki/topics(안에 dev/)·wiki·볼트 루트 모두 EPERM 이었다
@@ -193,8 +211,8 @@ test('감시 중에도 하위 폴더가 있는 폴더의 이름을 바꿀 수 �
     '\n- [ ] 옮긴 폴더에서 추가한 할 일 #내할일 [due:: 2026-09-25]\n',
     'utf8',
   );
-  await expect(sidebar.getByTestId('bucket-thisWeek')).toHaveAttribute('data-count', '5', { timeout: 15_000 });
-  await expect(rows(sidebar).filter({ hasText: '옮긴 폴더에서 추가한 할 일' })).toHaveCount(1);
+  await expectBucket(sidebar, 'thisWeek', 5);
+  expect(await taskCount(sidebar, '옮긴 폴더에서 추가한 할 일')).toBe(1);
 
   // 되돌려도 계속 따라온다(추가한 줄은 파일에 남아 있으므로 이번 주 5건, 나머지는 정답표대로)
   fs.renameSync(at(wiki, 'wiki-renamed'), at(wiki, 'wiki'));

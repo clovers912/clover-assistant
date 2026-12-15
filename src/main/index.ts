@@ -2170,7 +2170,11 @@ function start(): void {
       });
 
       const ipcHandle = registerIpc({
-        ...(AUTO_REPLY_DONE_ENABLED ? { autoReplied: AutoRepliedStore.at(dataDir) } : {}),
+        // 시험 모드(e2e·스크린샷)에서는 끈다 — 시험 사본 원본의 「회신:」 할 일을 닫아 정답표가 어긋났다(2026-12-15).
+        // 이 기능을 시험할 때만 WIKI_RADAR_AUTO_REPLY_DONE=1
+        ...(AUTO_REPLY_DONE_ENABLED && (process.env.WIKI_RADAR_TEST_MODE !== '1' || process.env.WIKI_RADAR_AUTO_REPLY_DONE === '1')
+          ? { autoReplied: AutoRepliedStore.at(dataDir) }
+          : {}),
         wikiRoot: config.wikiRoot,
         snapshots,
         windows: windowControl,

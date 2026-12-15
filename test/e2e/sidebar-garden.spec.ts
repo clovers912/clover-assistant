@@ -75,6 +75,7 @@ test.describe('사이드바 정원', () => {
     await expect(sidebar.getByTestId('sb-tarot')).toHaveAttribute('data-card', /^\d{1,2}$/);
     const no = await sidebar.getByTestId('sb-tarot').getAttribute('data-card');
     await expect(sidebar.getByTestId('sb-tarot-line')).not.toHaveText('');
+    await expect(sidebar.getByTestId('sb-tarot-art')).toBeVisible();
     await card.click();
     await expect(sidebar.getByTestId('sb-tarot')).toHaveAttribute('data-card', no!);
   });

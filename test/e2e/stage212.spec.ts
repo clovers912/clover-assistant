@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { CALENDAR_ENABLED } from '../../src/shared/fork';
+import { CALENDAR_ENABLED, URGENT_NOTIFY_ENABLED } from '../../src/shared/fork';
 import type { InboxState, TrayLevel, VocBoard } from '../../src/shared/types';
 import {
   FIXTURE_WIKI,
@@ -23,6 +23,7 @@ import {
   windowVisibility,
   type AppLogs,
 } from './app';
+import { FEATURES } from '../../src/shared/edition';
 
 const temps: string[] = [];
 function tempDir(prefix: string): string {
@@ -121,6 +122,7 @@ async function backToSidebar(target: ElectronApplication, full: Page): Promise<v
 }
 
 test('1. 트레이·오버레이: 긴급 → 모두 읽음 → 오늘 · 메뉴 · VOC 로그인 필요 → 문제 · 툴팁·기록에 제목 없음', async () => {
+  test.skip(!FEATURES.voc || !URGENT_NOTIFY_ENABLED, 'VOC·긴급 알림을 끈 판(공개판 · 포크 2026-12-14)');
   test.setTimeout(150_000);
   const dataDir = tempDir('wiki-radar-e2e-s212-1-');
   const { sidebar, board } = await startAt0910(dataDir);
@@ -186,6 +188,7 @@ test('1. 트레이·오버레이: 긴급 → 모두 읽음 → 오늘 · 메뉴 
 });
 
 test('2. [나중에] 1시간 · 미룬 사이 나빠지면 다시 · 깨면 다시 알림 · 끝난 일은 조용히 읽음', async () => {
+  test.skip(!FEATURES.voc || !URGENT_NOTIFY_ENABLED, 'VOC·긴급 알림을 끈 판(공개판 · 포크 2026-12-14)');
   test.setTimeout(180_000);
   const dataDir = tempDir('wiki-radar-e2e-s212-2-');
   const { sidebar } = await startAt0910(dataDir);
@@ -255,6 +258,7 @@ test('2. [나중에] 1시간 · 미룬 사이 나빠지면 다시 · 깨면 다�
 });
 
 test('3. 내일 아침: 9/28(월) 08:50 · 그사이 줄 없음 · 다음 업무일 아침 요약에 「나중에 1」, 그 항목만의 줄 없음', async () => {
+  test.skip(!FEATURES.voc || !URGENT_NOTIFY_ENABLED, 'VOC·긴급 알림을 끈 판(공개판 · 포크 2026-12-14)');
   test.setTimeout(180_000);
   const dataDir = tempDir('wiki-radar-e2e-s212-3-');
   app = await launchApp({ wiki: FIXTURE_WIKI, dataDir, voc: { mode: 'ok' }, now: '2026-09-23T16:00' });
@@ -298,6 +302,7 @@ test('3. 내일 아침: 9/28(월) 08:50 · 그사이 줄 없음 · 다음 업무
 });
 
 test('4. Windows 알림 단추: [1시간 뒤] → 그 알림의 항목 전부 미룸(창 그대로) · [열기] → 풀스크린 + 읽음 · 표시 실패 → 점검 warn·트레이 문제', async () => {
+  test.skip(!FEATURES.voc || !URGENT_NOTIFY_ENABLED, 'VOC·긴급 알림을 끈 판(공개판 · 포크 2026-12-14)');
   test.setTimeout(150_000);
   const dataDir = tempDir('wiki-radar-e2e-s212-4-');
   const { sidebar } = await startAt0910(dataDir);
@@ -350,6 +355,7 @@ test('4. Windows 알림 단추: [1시간 뒤] → 그 알림의 항목 전부 �
 });
 
 test('5. 보류: 전체 화면 중 켬 → 줄 0·held → 풀리면 「보류한 알림 N건」 1줄 · 발표 중 · 감지 없음 · 보류 중 업무 끝', async () => {
+  test.skip(!FEATURES.voc || !URGENT_NOTIFY_ENABLED, 'VOC·긴급 알림을 끈 판(공개판 · 포크 2026-12-14)');
   test.setTimeout(200_000);
   // (a) 켤 때부터 전체 화면
   const dataDir = tempDir('wiki-radar-e2e-s212-5a-');
@@ -422,6 +428,7 @@ test('5. 보류: 전체 화면 중 켬 → 줄 0·held → 풀리면 「보류�
 });
 
 test('6. 설정 › 알림: 조용한 시간 12:00~13:00 · 소리 저장 → 12:10 신호는 보류(조용한 시간(설정)) → 13:00 1줄 silent:false · 시작 ≥ 끝은 저장 불가', async () => {
+  test.skip(!FEATURES.voc || !URGENT_NOTIFY_ENABLED, 'VOC·긴급 알림을 끈 판(공개판 · 포크 2026-12-14)');
   test.setTimeout(150_000);
   const dataDir = tempDir('wiki-radar-e2e-s212-6-');
   const { sidebar } = await startAt0910(dataDir);
@@ -521,6 +528,7 @@ test('7. 창 닫기: 기본은 숨김 → 트레이 클릭으로 다시 · 풀�
 });
 
 test('8. 호환: 2.9 모양(v1) notifications.json 으로 켜도 같은 아침 요약·SLA 줄이 다시 나가지 않고, 저장은 version 2', async () => {
+  test.skip(!FEATURES.voc || !URGENT_NOTIFY_ENABLED, 'VOC·긴급 알림을 끈 판(공개판 · 포크 2026-12-14)');
   test.setTimeout(150_000);
   const dataDir = tempDir('wiki-radar-e2e-s212-8-');
   const at = (hm: string) => new Date(2026, 8, 23, Number(hm.slice(0, 2)), Number(hm.slice(3))).toISOString();

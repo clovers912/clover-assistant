@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { CALENDAR_ENABLED, MAIL_RECEIVE_OPTIONAL } from '../../src/shared/fork';
+import { CALENDAR_ENABLED, MAIL_RECEIVE_OPTIONAL, REPLY_DRAFT_ENABLED } from '../../src/shared/fork';
 import {
   FAKE_SMTP_USER,
   FIXTURE_VOC,
@@ -28,6 +28,7 @@ import {
   type LaunchOptions,
   type WikiSandbox,
 } from './app';
+import { FEATURES } from '../../src/shared/edition';
 
 const NOW = '2026-09-23T10:00';
 const DR = 'raw/mail/대륙물산/2026/2026-09-21_1100_박담당_자재 단가 문의_d1d2d3.md';
@@ -125,6 +126,7 @@ async function typeSecret(full: Page, value: string): Promise<void> {
 }
 
 test('칸 목록 9칸·키보드 · 팀 기본값 점선·칸 머리 · 점검 [고치기] → 칸·앰버 점 · 되돌리기·떠나기 확인', async () => {
+  test.skip(!FEATURES.teamWiki, '팀 위키(팀 기본값)를 끈 판');
   const sidebar = await start({
     teamSettings: { version: 1, mailIn: { host: '127.0.0.1', port: 1100, ssl: false }, mailOut: { host: '127.0.0.1', port: 2525, security: 'starttls' }, ai: { llmUrl: 'http://127.0.0.1:9/v1', model: 'team-model' } },
   });
@@ -310,6 +312,7 @@ test('환경 변수 잠금 · .env 계정 [옮기기]', async () => {
 });
 
 test('AI: 칸에서 저장·연결 시험(enable_thinking:false)·틀린 키 · 용도 표 · 엔진 local → 회신 작성 칸 초안 「로컬 LLM」', async () => {
+  test.skip(!FEATURES.localLlm || !REPLY_DRAFT_ENABLED, '로컬 LLM·회신 초안을 끈 판');
   test.setTimeout(120_000);
   const { s, model, body } = await fakeLlm({ key: LLM_KEY });
   const claudeLog = path.join(tempDir('wiki-radar-e2e-213ui-claude-'), 'claude.jsonl');
@@ -366,6 +369,7 @@ test('AI: 칸에서 저장·연결 시험(enable_thinking:false)·틀린 키 · 
 });
 
 test('AI: 주소·모델을 저장해도 [연결 시험] 전엔 [초안 만들기] 흐림 + 이유 · 점검 warn → 시험 성공 뒤 켜짐', async () => {
+  test.skip(!FEATURES.localLlm || !REPLY_DRAFT_ENABLED, '로컬 LLM·회신 초안을 끈 판');
   test.setTimeout(120_000);
   const { s, model } = await fakeLlm({});
   const smtp = await startFakeSmtp();
@@ -409,6 +413,7 @@ test('AI: 주소·모델을 저장해도 [연결 시험] 전엔 [초안 만들�
 });
 
 test('AI: 엔진 local 인데 로컬 LLM 이 없으면 [초안 만들기] 흐림 + 이유', async () => {
+  test.skip(!FEATURES.localLlm || !REPLY_DRAFT_ENABLED, '로컬 LLM·회신 초안을 끈 판');
   const smtp = await startFakeSmtp();
   closers.push(() => smtp.close());
   const sidebar = await start({ smtp: { port: smtp.port } });
@@ -435,6 +440,7 @@ test('AI: 엔진 local 인데 로컬 LLM 이 없으면 [초안 만들기] 흐림
 });
 
 test('VOC 칸: 가짜 VOC 서버 — 로그인 상태 · [로그아웃] → 로그인 필요, 세션 파일 없음 · VOC 화면 [설정] → 이 칸', async () => {
+  test.skip(!FEATURES.voc, 'VOC 를 끈 판');
   const state = tempDir('wiki-radar-e2e-213ui-voc-');
   fs.cpSync(FIXTURE_VOC, state, { recursive: true });
   const { startFakeVocServer } = await imp<{ startFakeVocServer(o: unknown): Promise<{ url: string; close(): Promise<void> }> }>('fake-voc-server.mjs');
@@ -494,6 +500,7 @@ test('위키 칸: 「없음」 저장 → 다시 시작 안내 · 연결 시험'
 });
 
 test('정보 칸: 버전·업데이트(설치본에서만)·진단 복사(비밀 없음) · 내보내기 → 다른 데이터 폴더로 가져오기', async () => {
+  test.skip(!FEATURES.teamWiki, '팀 위키(팀 기본값)를 끈 판');
   const sidebar = await start({ settings: { me: { name: '홍길동', aliases: [] } } });
   await sidebar.evaluate(
     ({ user, pass }) => window.radar.saveSettings!('mailIn', { host: '127.0.0.1', port: 1100, ssl: false, user, secret: { key: 'mailIn.pass', action: 'set', value: pass } }),

@@ -18,6 +18,7 @@ import {
   windowVisibility,
   type AppLogs,
 } from './app';
+import { SIDEBAR_GARDEN_ENABLED } from '../../src/shared/fork';
 
 const TODAY = '2026-09-23';
 
@@ -96,10 +97,17 @@ test('사이드바: 이번 주 트랙과 구간이 정답표와 같다', async (
   const root = sidebar.getByTestId('sidebar');
   await expect(root).toBeVisible();
 
-  // 구간 수(사이드바 목록은 지남·이번 주·재촉 중)
-  await expect(sidebar.getByTestId('bucket-overdue')).toHaveAttribute('data-count', String(COUNTS.overdue));
-  await expect(sidebar.getByTestId('bucket-thisWeek')).toHaveAttribute('data-count', String(COUNTS.thisWeek));
-  await expect(sidebar.getByTestId('bucket-chased')).toHaveAttribute('data-count', String(COUNTS.chased));
+  // 구간 수(사이드바 목록은 지남·이번 주·재촉 중). 사이드바 정원(포크 2026-12-14)에는 목록이 없어 같은 스냅샷의 수로 본다
+  if (SIDEBAR_GARDEN_ENABLED) {
+    await expect(sidebar.getByTestId('task-row')).toHaveCount(0);
+    await expect
+      .poll(() => sidebar.evaluate(async () => (await window.radar.getSnapshot()).counts))
+      .toMatchObject({ overdue: COUNTS.overdue, thisWeek: COUNTS.thisWeek, chased: COUNTS.chased });
+  } else {
+    await expect(sidebar.getByTestId('bucket-overdue')).toHaveAttribute('data-count', String(COUNTS.overdue));
+    await expect(sidebar.getByTestId('bucket-thisWeek')).toHaveAttribute('data-count', String(COUNTS.thisWeek));
+    await expect(sidebar.getByTestId('bucket-chased')).toHaveAttribute('data-count', String(COUNTS.chased));
+  }
   await expect(sidebar.getByTestId('snapshot-error')).toHaveCount(0);
 
   // 주간 트랙: 지남 칸 + 월~금, 오늘 9/23, 9/24·9/25 추석
@@ -112,6 +120,7 @@ test('사이드바: 이번 주 트랙과 구간이 정답표와 같다', async (
   await expect(dayOf(sidebar, '2026-09-24')).toHaveAttribute('data-holiday', 'true');
   await expect(dayOf(sidebar, '2026-09-25')).toHaveAttribute('data-holiday', 'true');
   await expect(dayOf(sidebar, '2026-09-24')).toHaveAttribute('data-today', 'false');
+  if (!SIDEBAR_GARDEN_ENABLED) {
   await expect(root).toContainText('연휴 전 마지막 영업일');
   // 2단계 §4: 오래 밀렸거나 15영업일 넘게 열린 것은 '정리 대상' 줄로 모인다
   await expect(root).toContainText(`정리 대상 ${COUNTS.stale}건`);
@@ -125,6 +134,7 @@ test('사이드바: 이번 주 트랙과 구간이 정답표와 같다', async (
   const thisWeekRows = rowsOf(sidebar, 'thisWeek');
   await expect(thisWeekRows).toHaveCount(THIS_WEEK_TITLES.length);
   await expect(thisWeekRows).toContainText(THIS_WEEK_TITLES);
+  }
 
   // 머리의 버튼 3개
   await expect(sidebar.getByTestId('btn-full')).toBeVisible();
@@ -152,11 +162,16 @@ test('renderer 격리: Node 전역이 없고 window.radar 만 있다', async () 
 
 test('할 일을 누르면 풀스크린에서 그 항목이 열린다', async () => {
   const id = curatedTaskId(HANGYEOL);
-  const row = sidebar.getByTestId('task-row').filter({ hasText: HANGYEOL });
-  await expect(row).toHaveCount(1);
-  await expect(row).toHaveAttribute('data-task-id', id);
-  await expect(row).toHaveAttribute('data-bucket', 'overdue');
-  await row.click();
+  if (SIDEBAR_GARDEN_ENABLED) {
+    // 사이드바 정원에는 목록이 없다 — 메일·맥락이 쓰는 같은 길(setMode full + 항목 id)로 연다
+    await sidebar.evaluate((taskId) => window.radar.setMode('full', taskId), id);
+  } else {
+    const row = sidebar.getByTestId('task-row').filter({ hasText: HANGYEOL });
+    await expect(row).toHaveCount(1);
+    await expect(row).toHaveAttribute('data-task-id', id);
+    await expect(row).toHaveAttribute('data-bucket', 'overdue');
+    await row.click();
+  }
 
   await expect
     .poll(() => windowVisibility(app), { message: '풀스크린 창이 보이고 사이드바는 숨어야 한다' })
@@ -189,7 +204,8 @@ test('사이드바로 버튼을 누르면 사이드바로 돌아간다', async (
     .poll(() => windowVisibility(app), { message: '사이드바가 보이고 풀스크린은 숨어야 한다' })
     .toEqual({ sidebar: true, full: false });
   await expect(sidebar.getByTestId('sidebar')).toBeVisible();
-  await expect(sidebar.getByTestId('bucket-overdue')).toHaveAttribute('data-count', String(COUNTS.overdue));
+  if (SIDEBAR_GARDEN_ENABLED) await expect(sidebar.getByTestId('sb-garden')).toBeVisible();
+  else await expect(sidebar.getByTestId('bucket-overdue')).toHaveAttribute('data-count', String(COUNTS.overdue));
 });
 
 test('renderer 콘솔 에러가 없다', async () => {
