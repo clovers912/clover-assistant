@@ -7,6 +7,23 @@ export const WEEKLY_CARRY_LOOKBACK = 8;
 
 /** 사이드바 「들판」이 보여 주는 지난 주 수(2026-12-14) */
 export const WEEKLY_HISTORY_WEEKS = 8;
+/** 「기록」 화면(2026-12-15)이 보는 주 수 — 이번 주 포함 */
+export const WEEKLY_RECORD_WEEKS = 12;
+
+/** 「기록」 한 주 — 주간 파일이 있는 주만 */
+export interface WeeklyRecordWeek {
+  id: string;
+  label: string;
+  monday: string;
+  sunday: string;
+  /** 끝낸 것(파일 순서) */
+  done: string[];
+  /** 안 끝났고 넘기지도 않은 것 */
+  left: string[];
+  /** 다른 주로 넘긴 수 */
+  carried: number;
+  total: number;
+}
 
 /** 지난 한 주의 완료 수(사이드바 들판 — 주간 파일에서 다시 센다) */
 export interface WeeklyHistoryWeek {

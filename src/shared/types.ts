@@ -2,13 +2,13 @@
 // 이 파일은 순수 타입만 둔다(런타임 코드 없음). 바꿀 때는 세 쪽을 함께 고친다.
 
 import type { CalendarKind, CalendarRange, CalendarView, MineItem } from './calendar';
-import type { WeeklyHistoryWeek, WeeklyLineRef, WeeklyView } from './weekly';
+import type { WeeklyHistoryWeek, WeeklyLineRef, WeeklyRecordWeek, WeeklyView } from './weekly';
 import type { DashboardSettings } from './dashboard';
 import type { StudyView } from './study';
 import type { GreetingView } from './greeting';
 import type { NewsView } from './news';
 import type { TrendsView } from './trends';
-import type { TarotView } from './tarot';
+import type { TarotLogEntry, TarotView } from './tarot';
 import type { DashboardEventKind } from './dashboardIpc';
 
 /** 할 일 상태. 기존 `_todo-sync`(build_todo.py·sync_todo.py)와 같은 네 값이다. */
@@ -2055,6 +2055,8 @@ export interface RadarAPI {
   weeklyEdit?(monday: string, ref: WeeklyLineRef, text: string): Promise<WeeklyView>;
   weeklyRemove?(monday: string, ref: WeeklyLineRef): Promise<WeeklyView>;
   weeklyCarry?(monday: string, refs: WeeklyLineRef[]): Promise<WeeklyView>;
+  /** 이 주 줄들을 다음 주로 미룬다(「이번 주」 보드 2026-12-15) */
+  weeklyPostpone?(monday: string, refs: WeeklyLineRef[]): Promise<WeeklyView>;
   weeklyHideCarry?(monday: string): Promise<WeeklyView>;
   /** 주간보고 초안 엑셀을 만들어 연다 — 만든 파일 경로(폴더 고르기를 취소하면 빈 문자열) */
   weeklyReport?(monday: string): Promise<{ file: string }>;
@@ -2079,6 +2081,9 @@ export interface RadarAPI {
   /** 오늘의 타로(포크 2026-12-14) — 아직 안 뽑았으면 card null. 서비스가 없으면 null */
   getTarot?(): Promise<TarotView | null>;
   drawTarot?(): Promise<TarotView>;
+  /** 「기록」 화면(2026-12-15): 뽑은 카드 기록 · 지난 주들의 주간 파일 */
+  getTarotLog?(): Promise<TarotLogEntry[]>;
+  getWeeklyRecord?(monday: string): Promise<WeeklyRecordWeek[]>;
   /** 대시보드 조각이 바뀔 때마다(그 조각 이름) */
   onDashboardEvent?(cb: (kind: DashboardEventKind) => void): () => void;
 

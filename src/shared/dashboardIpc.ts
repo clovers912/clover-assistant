@@ -8,6 +8,7 @@ export const DASHBOARD_IPC = {
   weeklyEdit: 'radar:weeklyEdit',
   weeklyRemove: 'radar:weeklyRemove',
   weeklyCarry: 'radar:weeklyCarry',
+  weeklyPostpone: 'radar:weeklyPostpone',
   weeklyHideCarry: 'radar:weeklyHideCarry',
   weeklyReport: 'radar:weeklyReport',
   getDashboard: 'radar:getDashboard',
@@ -29,6 +30,8 @@ export const DASHBOARD_IPC = {
   openTrend: 'radar:openTrend',
   getTarot: 'radar:getTarot',
   drawTarot: 'radar:drawTarot',
+  getTarotLog: 'radar:getTarotLog',
+  getWeeklyRecord: 'radar:getWeeklyRecord',
   /** main → renderer 이벤트 */
   dashboardEvent: 'radar:dashboardEvent',
 } as const;

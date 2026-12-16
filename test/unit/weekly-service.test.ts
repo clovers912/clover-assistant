@@ -210,6 +210,34 @@ describe('지난주 가져오기', () => {
     expect(v.problem).toBeUndefined();
   });
 
+  it('record 는 이번 주부터 12주 · 새 주가 앞 · 파일 없는 주는 뺀다 · 끝낸 것/남은 것/넘긴 수', () => {
+    put('2026-12-07', '# 12월 2주차 (2026-12-07 ~ 2026-12-13)\n\n- [x] 원고\n- [ ] 견적 (→ 12월 3주차)\n- [ ] 회신\n');
+    put('2026-11-23', '# 11월 4주차 (2026-11-23 ~ 2026-11-29)\n\n- [x] 가\n- [x] 나\n');
+    put('2026-09-14', '# 9월 3주차\n\n- [x] 너무 옛날\n'); // 13주 전 — 빠진다
+    const r = svc.record('2026-12-07');
+    expect(r.map((w) => w.monday)).toEqual(['2026-12-07', '2026-11-23']);
+    expect(r[0]).toMatchObject({ label: '12월 2주차', sunday: '2026-12-13', done: ['원고'], left: ['회신'], carried: 1, total: 3 });
+    expect(r[1]).toMatchObject({ done: ['가', '나'], left: [], carried: 0, total: 2 });
+  });
+
+  it('postpone 은 다음 주 맨 앞에 넣고(없으면 만들고) 이 주 줄 끝에 넘김 표시 · 끝난 줄은 못 미룬다', () => {
+    put('2026-12-07', '# 12월 2주차 (2026-12-07 ~ 2026-12-13)\n\n- [ ] 가\n- [x] 끝남\n- [ ] 나\n');
+    const v = svc.postpone('2026-12-07', [{ line: 2, text: '가' }]);
+    expect(v.week.monday).toBe('2026-12-07');
+    expect(v.problem).toBeUndefined();
+    expect(read('2026-12-14')).toBe('# 12월 3주차 (2026-12-14 ~ 2026-12-20)\n\n- [ ] 가\n');
+    expect(read('2026-12-07')).toBe('# 12월 2주차 (2026-12-07 ~ 2026-12-13)\n\n- [ ] 가 (→ 12월 3주차)\n- [x] 끝남\n- [ ] 나\n');
+    expect(v.items.find((i) => i.text === '가')?.carriedTo).toBe('12월 3주차');
+    // 이미 넘긴 줄 · 끝난 줄은 다시 못 미룬다(아무것도 쓰지 않는다)
+    const before = read('2026-12-14');
+    expect(svc.postpone('2026-12-07', [{ line: 2, text: '가' }]).problem).toBeTruthy();
+    expect(svc.postpone('2026-12-07', [{ line: 3, text: '끝남' }]).problem).toBeTruthy();
+    expect(read('2026-12-14')).toBe(before);
+    // 다음 주에 이미 있으면 맨 앞에 더한다
+    svc.postpone('2026-12-07', [{ line: 4, text: '나' }]);
+    expect(read('2026-12-14')).toBe('# 12월 3주차 (2026-12-14 ~ 2026-12-20)\n\n- [ ] 나\n- [ ] 가\n');
+  });
+
   it('이번 주 파일이 없으면 머리와 함께 만든다 · 여러 개는 순서대로', () => {
     put('2026-11-30', LAST);
     svc.carry('2026-12-07', [

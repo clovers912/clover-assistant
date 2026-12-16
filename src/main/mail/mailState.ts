@@ -61,6 +61,11 @@ export interface ServerReadState {
   seen?: boolean;
   /** 스냅숏이 덮는 첫 시각 — 이보다 오래된 메일은 읽은 것으로 본다 */
   sinceMs: number;
+  /**
+   * 서버에서 없어진 메일 — 받은 폴더를 스냅숏이 다 읽었는데 어느 폴더에도 없다(지움 · 휴지통 · 수집 대상 밖으로 옮김).
+   * 안 읽음으로 세지 않는다(2026-12-15 — 「메일 현황이 실제와 일치하지 않아」: 정리한 53통이 받을 때 상태대로 남아 있었다)
+   */
+  gone?: boolean;
 }
 
 /**
@@ -80,6 +85,7 @@ export function mailFlags(
   if (!server) base = entry.dateMs >= baselineMs;
   else if (server.seen !== undefined) base = !server.seen;
   else if (entry.dateMs < server.sinceMs) base = false;
+  else if (server.gone) base = false;
   else if (entry.serverSeen !== undefined) base = !entry.serverSeen;
   else base = entry.dateMs >= baselineMs;
   const unread = !entry.mine && !entry.muted && !archived && (!!mark?.unread || (!mark?.read && base));

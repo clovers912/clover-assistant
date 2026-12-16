@@ -79,4 +79,16 @@ test.describe('사이드바 정원', () => {
     await card.click();
     await expect(sidebar.getByTestId('sb-tarot')).toHaveAttribute('data-card', no!);
   });
+
+  test('풀스크린 메뉴 아래에도 화분 · 들판 · 같은 오늘의 카드', async () => {
+    const no = await sidebar.getByTestId('sb-tarot').getAttribute('data-card');
+    await sidebar.getByTestId('btn-full').click();
+    const full = await windowByMode(app, 'full');
+    const garden = full.getByTestId('nav-garden');
+    await expect(garden).toBeVisible();
+    await expect(garden.getByTestId('clover-pot')).toBeVisible();
+    await garden.getByTestId('nav-field-toggle').click();
+    await expect(garden.getByTestId('sb-field-week')).toHaveCount(1);
+    await expect(garden.getByTestId('sb-tarot')).toHaveAttribute('data-card', no!);
+  });
 });

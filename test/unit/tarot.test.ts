@@ -42,13 +42,32 @@ describe('TarotService', () => {
     expect(svc.draw()).toEqual({ date: '2026-12-14', card: 7 });
     expect(svc.draw().card).toBe(7);
     expect(changes).toBe(1);
-    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ date: '2026-12-14', card: 7 });
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ date: '2026-12-14', card: 7, log: [{ date: '2026-12-14', card: 7 }] });
     // 다시 켜도(새 서비스) 같은 카드
     expect(new TarotService({ file, today: () => today }).view().card).toBe(7);
     // 날이 바뀌면 다시 뒤집힌 상태 → 새로 뽑는다
     today = '2026-12-15';
     expect(svc.view().card).toBeNull();
     expect(svc.draw().card).toBe(3);
+  });
+
+  it('뽑은 기록(log) — 날마다 한 줄 · 날짜 순 · 옛 파일(log 없음)은 그날 하나', () => {
+    fs.writeFileSync(file, JSON.stringify({ date: '2026-12-14', card: 19 }));
+    let today = '2026-12-15';
+    const picks = [9, 0];
+    const svc = new TarotService({ file, today: () => today, random: () => picks.shift()! });
+    expect(svc.log()).toEqual([{ date: '2026-12-14', card: 19 }]);
+    svc.draw();
+    svc.draw(); // 같은 날 다시 — 그대로
+    today = '2026-12-16';
+    svc.draw();
+    expect(svc.log()).toEqual([
+      { date: '2026-12-14', card: 19 },
+      { date: '2026-12-15', card: 9 },
+      { date: '2026-12-16', card: 0 },
+    ]);
+    fs.writeFileSync(file, JSON.stringify({ date: '2026-12-16', card: 0, log: [{ date: 'x', card: 1 }, { date: '2026-12-01', card: 99 }, { date: '2026-12-02', card: 3 }] }));
+    expect(svc.log()).toEqual([{ date: '2026-12-02', card: 3 }, { date: '2026-12-16', card: 0 }]);
   });
 
   it('깨진 파일 · 범위 밖 카드는 안 뽑은 것으로', () => {

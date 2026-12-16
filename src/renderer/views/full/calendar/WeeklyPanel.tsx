@@ -25,13 +25,18 @@ export interface WeeklyPanelProps {
   /**
    * 사이드바판(2026-12-14): 머리는 「이번 주 할 일 N/M」, 주 고르기·주간보고 단추 없음. 줄 고치기·지우기·가져오기는 같다
    */
-  variant?: 'dashboard' | 'sidebar';
+  variant?: 'dashboard' | 'sidebar' | 'board';
   /** 체크(완료 표시)를 바꾸는 순간 — 사이드바 화분·호랑이가 반응한다 */
   onCheck?: (done: boolean) => void;
+  /** 보드판(「이번 주」 화면 2026-12-15) 칸 머리 — 「이번 주」 · 「다음 주」 */
+  title?: string;
+  /** 보드판: 안 끝난 줄마다 「다음 주로」 단추 */
+  canPostpone?: boolean;
 }
 
-export function WeeklyPanel({ monday, thisMonday, onThisWeek, variant = 'dashboard', onCheck }: WeeklyPanelProps): ReactElement | null {
+export function WeeklyPanel({ monday, thisMonday, onThisWeek, variant = 'dashboard', onCheck, title, canPostpone = false }: WeeklyPanelProps): ReactElement | null {
   const side = variant === 'sidebar';
+  const board = variant === 'board';
   const piece = useDashboardPiece<WeeklyView>('weekly', (api) => api.getWeekly?.(monday), [monday]);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ line: number; text: string; value: string } | null>(null);
@@ -82,14 +87,22 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek, variant = 'dashboa
 
   const items = view ? orderWeekly(view.items) : [];
   const problem = view?.problem ?? piece.error ?? reportProblem;
-  const carry = view?.carry && view.carry.items.length > 0 ? view.carry : null;
+  // 보드판은 「지난주 남은 것」 칸이 따로 있어 가져오기 띠를 두지 않는다
+  const carry = !board && view?.carry && view.carry.items.length > 0 ? view.carry : null;
   const isThis = monday === thisMonday;
 
   return (
-    <section className={cls('dash-card todo', side && 'todo--sidebar')} data-testid="weekly-panel" data-monday={monday} data-variant={variant} aria-labelledby="weekly-title">
-      {side ? (
-        <h2 id="weekly-title" className="dash-h">
-          이번 주 할 일
+    <section
+      className={cls('dash-card todo', side && 'todo--sidebar', board && 'todo--board')}
+      data-testid="weekly-panel"
+      data-monday={monday}
+      data-variant={variant}
+      aria-labelledby={board ? undefined : 'weekly-title'}
+      aria-label={board ? title : undefined}
+    >
+      {side || board ? (
+        <h2 id={board ? undefined : 'weekly-title'} className="dash-h">
+          {board ? title : '이번 주 할 일'}
           {view && view.items.length > 0 && (
             <span className="range" data-testid="weekly-count">
               {view.items.filter((it) => it.done).length}/{view.items.length}
@@ -221,13 +234,25 @@ export function WeeklyPanel({ monday, thisMonday, onThisWeek, variant = 'dashboa
                 <IconPen size={14} />
               </button>
             )}
+            {canPostpone && !it.done && !it.carriedTo && editing?.line !== it.line && (
+              <button
+                type="button"
+                className="todo-move"
+                data-testid="weekly-postpone"
+                aria-label={`${it.text} 다음 주로`}
+                title="다음 주로 미루기"
+                onClick={() => run((api) => api.weeklyPostpone?.(monday, [refOf(it)]))}
+              >
+                다음 주로
+              </button>
+            )}
             <button type="button" className="todo-del" data-testid="weekly-del" aria-label={`${it.text} 지우기`} onClick={() => run((api) => api.weeklyRemove?.(monday, refOf(it)))}>
               ×
             </button>
           </li>
         ))}
       </ul>
-      {items.length === 0 && <p className="dash-empty">이번 주 할 일을 적어 두세요.</p>}
+      {items.length === 0 && <p className="dash-empty">{board ? `${title ?? '이 주'} 할 일을 적어 두세요.` : '이번 주 할 일을 적어 두세요.'}</p>}
       <form className="add" onSubmit={add}>
         <input
           data-testid="weekly-add"

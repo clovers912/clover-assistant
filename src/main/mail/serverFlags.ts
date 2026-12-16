@@ -25,6 +25,8 @@ export interface ServerFlags {
   /** 이 시각 이후 메일만 스냅숏에 들어 있다(로컬 자정) */
   sinceMs: number;
   byKey: ReadonlyMap<MailKey, ServerMailState>;
+  /** 이번 스냅숏이 다 읽은 폴더(열지 못한 폴더는 빠진다) — 이 폴더에서 받은 메일이 스냅숏에 없으면 서버에서 지운 것 */
+  folders: ReadonlySet<string>;
 }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -60,7 +62,9 @@ export function parseServerFlags(text: string): ServerFlags | null {
       byKey.set(key, { folders: [folder], seen });
     }
   }
-  return { at: r.at, sinceMs, byKey };
+  const folders = new Set<string>();
+  if (Array.isArray(r.folders)) for (const f of r.folders) if (typeof f === 'string' && f !== '' && f.length <= 300) folders.add(f);
+  return { at: r.at, sinceMs, byKey, folders };
 }
 
 /** 파일이 바뀔 때만 다시 읽는다(크기·수정 시각). 없거나 못 읽으면 null */

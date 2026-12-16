@@ -63,6 +63,13 @@ export interface TarotView {
   card: number | null;
 }
 
+/** 뽑은 기록 한 줄(「기록」 화면 2026-12-15) — 날짜 오름차순으로 TAROT_LOG_MAX 개까지 */
+export interface TarotLogEntry {
+  date: string;
+  card: number;
+}
+export const TAROT_LOG_MAX = 400;
+
 export function tarotCard(no: number | null): TarotCard | null {
   return no !== null && Number.isInteger(no) && no >= 0 && no < TAROT_CARDS.length ? TAROT_CARDS[no] : null;
 }

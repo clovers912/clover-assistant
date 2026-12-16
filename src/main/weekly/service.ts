@@ -20,6 +20,8 @@ import {
   type WeeklyItem,
   type WeeklyLineRef,
   type WeeklyView,
+  WEEKLY_RECORD_WEEKS,
+  type WeeklyRecordWeek,
 } from '../../shared/weekly';
 import { writeFileAtomic } from '../queue';
 import { BACKUP_ROOT, backupStamp } from '../wiki/writeback';
@@ -37,6 +39,7 @@ export interface WeeklyDeps {
 const CHANGED = '주간 파일이 바뀌어 다시 읽었습니다';
 const LINE_LOST = '주간 파일이 바뀌어 그 줄을 찾지 못했습니다 — 다시 읽었습니다';
 const CARRY_MARK_FAILED = '지난주 파일에 넘김 표시를 남기지 못했습니다';
+const POSTPONE_MARK_FAILED = '다음 주로 적었지만 이번 주 파일에 넘김 표시를 남기지 못했습니다';
 
 /** 변환 함수가 줄 수 없는 경우 */
 class Refuse extends Error {}
@@ -94,6 +97,33 @@ export class WeeklyService {
    * 그 주 앞 최대 WEEKLY_HISTORY_WEEKS 주의 완료 수(오래된 주가 먼저). 파일이 없는 주는 뺀다.
    * 읽기만 한다 — 사이드바 「들판」(2026-12-14)
    */
+  /** 「기록」(2026-12-15): 이번 주부터 WEEKLY_RECORD_WEEKS 주 — 새 주가 앞. 파일이 없는 주는 뺀다. 읽기만 */
+  record(monday: string): WeeklyRecordWeek[] {
+    const week = this.weekFor(monday);
+    const out: WeeklyRecordWeek[] = [];
+    for (let n = 0; n < WEEKLY_RECORD_WEEKS; n++) {
+      const w = weekOf(shiftWeek(week.monday, -n));
+      let text: string;
+      try {
+        text = fs.readFileSync(this.abs(w), 'utf8');
+      } catch {
+        continue;
+      }
+      const items = parseWeekly(text);
+      out.push({
+        id: w.id,
+        label: w.label,
+        monday: w.monday,
+        sunday: w.sunday,
+        done: items.filter((it) => it.done).map((it) => it.text),
+        left: items.filter((it) => !it.done && !it.carriedTo).map((it) => it.text),
+        carried: items.filter((it) => !it.done && it.carriedTo).length,
+        total: items.length,
+      });
+    }
+    return out;
+  }
+
   history(monday: string): WeeklyHistoryWeek[] {
     const week = this.weekFor(monday);
     const out: WeeklyHistoryWeek[] = [];
@@ -167,39 +197,54 @@ export class WeeklyService {
   carry(monday: string, refs: WeeklyLineRef[]): WeeklyView {
     const week = this.weekFor(monday);
     const from = this.findPrevious(week);
-    if (!from || !Array.isArray(refs) || refs.length === 0) return this.view(monday, LINE_LOST);
+    if (!from) return this.view(monday, LINE_LOST);
+    return this.view(monday, this.moveLines(from, week, refs, CARRY_MARK_FAILED) ?? undefined);
+  }
 
-    // 지난주 줄을 모두 찾아 문구를 확정한다(하나라도 못 찾으면 아무것도 쓰지 않는다)
+  /**
+   * 이 주 줄들을 다음 주로 미룬다(2026-12-15 「이번 주」 보드) — carry 와 같은 순서: 다음 주 파일에 먼저 쓰고,
+   * 이 주 줄 끝에 넘김 표시(→ 다음 주 이름). 돌려주는 보기는 이 주
+   */
+  postpone(monday: string, refs: WeeklyLineRef[]): WeeklyView {
+    const week = this.weekFor(monday);
+    const next = weekOf(shiftWeek(week.monday, 1));
+    return this.view(monday, this.moveLines(week, next, refs, POSTPONE_MARK_FAILED) ?? undefined);
+  }
+
+  /** from 주의 안 끝난 줄들을 to 주 맨 앞에 쓰고 from 줄에 넘김 표시. 문제 문장 또는 null */
+  private moveLines(from: WeekRef, to: WeekRef, refs: WeeklyLineRef[], markFailed: string): string | null {
+    if (!Array.isArray(refs) || refs.length === 0) return LINE_LOST;
+    // from 줄을 모두 찾아 문구를 확정한다(하나라도 못 찾으면 아무것도 쓰지 않는다)
     let fromLines: string[];
     try {
       const buf = readOrNull(this.abs(from));
-      if (buf === null) return this.view(monday, LINE_LOST);
+      if (buf === null) return LINE_LOST;
       fromLines = splitLines(buf.toString('utf8'));
     } catch (err) {
-      return this.view(monday, `지난주 파일을 읽지 못했습니다${codeOf(err)}`);
+      return `${from.label} 파일을 읽지 못했습니다${codeOf(err)}`;
     }
     const picked: { at: number; text: string }[] = [];
     for (const r of refs) {
       const at = findLine(fromLines, r, (it) => !it.done && !it.carriedTo);
-      if (at === null || picked.some((p) => p.at === at)) return this.view(monday, LINE_LOST);
+      if (at === null || picked.some((p) => p.at === at)) return LINE_LOST;
       picked.push({ at, text: splitCheckLine(fromLines[at])!.text });
     }
 
-    const first = this.writeWeek(week, (lines) => insertBeforeFirstCheck(lines, week, picked.map((p) => p.text)));
-    if (first) return this.view(monday, first);
+    const first = this.writeWeek(to, (lines) => insertBeforeFirstCheck(lines, to, picked.map((p) => p.text)));
+    if (first) return first;
 
     const second = this.writeWeek(from, (lines) => {
       const out = lines!.slice();
-      // 이번 주 쓰기 사이에 지난주 파일이 바뀌었을 수 있어 문구로 다시 찾는다
+      // to 쓰기 사이에 from 파일이 바뀌었을 수 있어 문구로 다시 찾는다
       for (const p of picked) {
         const at = findLine(out, { line: p.at, text: p.text }, (it) => !it.done && !it.carriedTo);
-        if (at === null) throw new Refuse(CARRY_MARK_FAILED);
+        if (at === null) throw new Refuse(markFailed);
         const q = splitCheckLine(out[at])!;
-        out[at] = q.head + q.mark + q.mid + q.rest + carriedSuffix(week.label) + q.cr;
+        out[at] = q.head + q.mark + q.mid + q.rest + carriedSuffix(to.label) + q.cr;
       }
       return out;
     });
-    return this.view(monday, second ? CARRY_MARK_FAILED : undefined);
+    return second ? markFailed : null;
   }
 
   /** 그 주 동안 「지난주 못 끝낸 것」 알림만 숨긴다(앱 데이터, 위키는 안 건드림) */
@@ -335,8 +380,9 @@ function findLine(
 ): number | null {
   if (!lines) return null;
   const items = parseWeekly(lines.join('\n'));
+  // 줄 번호·문구가 맞아도 accept 를 통과해야 한다(끝난 줄·이미 넘긴 줄을 다시 옮기지 않게 — 2026-12-15)
   const atRef = items.find((it) => it.line === ref.line && it.text === ref.text);
-  if (atRef) return atRef.line;
+  if (atRef) return accept(atRef) ? atRef.line : null;
   const same = items.filter((it) => it.text === ref.text && accept(it));
   return same.length === 1 ? same[0].line : null;
 }

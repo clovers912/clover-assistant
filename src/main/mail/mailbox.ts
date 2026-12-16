@@ -625,7 +625,11 @@ export class MailboxService {
     this.viewServerAt = snap?.at ?? '';
     const flags = new Map<MailKey, MailFlags>();
     for (const e of entries) {
-      const server = snap ? { sinceMs: snap.sinceMs, ...(snap.byKey.has(e.key) ? { seen: snap.byKey.get(e.key)!.seen } : {}) } : undefined;
+      const inSnap = snap?.byKey.has(e.key) === true;
+      const gone = !!snap && !inSnap && !!e.imapFolder && snap.folders.has(e.imapFolder);
+      const server = snap
+        ? { sinceMs: snap.sinceMs, ...(inSnap ? { seen: snap.byKey.get(e.key)!.seen } : {}), ...(gone ? { gone: true } : {}) }
+        : undefined;
       flags.set(e.key, mailFlags(e, this.state.mark(e.key), baseline, server));
     }
     const shown = new Map<MailKey, string>();

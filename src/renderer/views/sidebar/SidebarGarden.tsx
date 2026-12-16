@@ -262,12 +262,28 @@ export function NavGarden({ today }: { today: string }): ReactElement {
   const view = week.value && week.value.week.monday === monday ? week.value : null;
   const total = view?.items.length ?? 0;
   const done = view?.items.filter((it) => it.done).length ?? 0;
+  // 들판(2026-12-15 — 「풀스크린에서 들판은 안 보이네?」): 사이드바와 같은 지난 8주 · 같은 접기 단추
+  const history = useDashboardPiece<WeeklyHistoryWeek[]>('weekly', (api) => api.getWeeklyHistory?.(monday), [monday]);
+  const [fieldOpen, setFieldOpen] = useState(false);
   return (
     <section className="nav-garden" data-testid="nav-garden" aria-label="클로버 화분 · 오늘의 카드">
       <Pot done={done} total={total} />
-      <p className="nav-garden-cap">
-        이번 주 {done}잎{done > 0 && total > 0 && done >= total ? ' · 네잎!' : ''}
-      </p>
+      <button
+        type="button"
+        className="sb-garden-foot nav-garden-foot"
+        data-testid="nav-field-toggle"
+        aria-expanded={fieldOpen}
+        onClick={() => setFieldOpen((o) => !o)}
+      >
+        <span>
+          이번 주 {done}잎{done > 0 && total > 0 && done >= total ? ' · 네잎!' : ''}
+        </span>
+        <span className="sb-garden-field-link">
+          들판
+          <IconChevronRight size={14} />
+        </span>
+      </button>
+      {fieldOpen && <Field weeks={history.value ?? []} />}
       <Tarot compact />
     </section>
   );

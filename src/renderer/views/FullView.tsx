@@ -44,6 +44,7 @@ import {
   IconAlert,
   IconCalendar,
   IconChanges,
+  IconArchive,
   IconChecklist,
   IconClick,
   IconChevronDown,
@@ -120,8 +121,10 @@ import type { TeamTaskFormProps } from './full/TeamTaskForm';
 import { INITIAL_TEAM_SELECTION, TeamTasksView, type TeamSelection } from './full/TeamTasksView';
 import { VocView, type VocTarget } from './full/VocView';
 import { FEATURES } from '../../shared/edition';
-import { CALENDAR_ENABLED, SIDEBAR_GARDEN_ENABLED, TASKS_MENU_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
+import { CALENDAR_ENABLED, RECORD_PAGE_ENABLED, SIDEBAR_GARDEN_ENABLED, TASKS_MENU_ENABLED, WEEK_BOARD_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
 import { NavGarden } from './sidebar/SidebarGarden';
+import { WeekBoard } from './full/week/WeekBoard';
+import { RecordPage } from './full/record/RecordPage';
 import { useWeekEvents } from '../hooks/useCalendar';
 import { CalendarPage } from './full/calendar/CalendarPage';
 import { ToolsPage } from './full/ToolsPage';
@@ -139,7 +142,7 @@ interface Selection {
 }
 
 /** 내비로 고르는 화면 */
-type FullPage = 'calendar' | 'tools' | 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
+type FullPage = 'calendar' | 'week' | 'record' | 'tools' | 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
 /** 위키가 없을 때 할 일 대신 여는 화면(공개판은 VOC 가 없다 — src/shared/edition.ts) */
 const NO_WIKI_PAGE: FullPage = FEATURES.voc ? 'voc' : 'mail';
 /** 풀스크린 첫 화면 — 포크는 달력(설계 §5.3), 공개판은 할 일 */
@@ -231,6 +234,34 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
             >
               <IconCalendar size={18} />
               <span className="nav-item-label">대시보드</span>
+            </button>
+          </li>
+        )}
+        {WEEK_BOARD_ENABLED && CALENDAR_ENABLED && (
+          <li>
+            <button
+              type="button"
+              className="nav-item"
+              data-testid="nav-week"
+              aria-current={page === 'week' ? 'page' : undefined}
+              onClick={() => onPage('week')}
+            >
+              <IconChecklist size={18} />
+              <span className="nav-item-label">이번 주</span>
+            </button>
+          </li>
+        )}
+        {RECORD_PAGE_ENABLED && CALENDAR_ENABLED && (
+          <li>
+            <button
+              type="button"
+              className="nav-item"
+              data-testid="nav-record"
+              aria-current={page === 'record' ? 'page' : undefined}
+              onClick={() => onPage('record')}
+            >
+              <IconArchive size={18} />
+              <span className="nav-item-label">기록</span>
             </button>
           </li>
         )}
@@ -1421,6 +1452,10 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
             setPage('mail');
           }}
         />
+      ) : page === 'week' && CALENDAR_ENABLED && WEEK_BOARD_ENABLED ? (
+        <WeekBoard today={today} />
+      ) : page === 'record' && CALENDAR_ENABLED && RECORD_PAGE_ENABLED ? (
+        <RecordPage today={today} />
       ) : page === 'tools' && CALENDAR_ENABLED ? (
         <ToolsPage onOpenSettings={() => openSettingsTab('dashboard')} />
       ) : page === 'setup' ? (
@@ -1644,6 +1679,10 @@ function TitleBar({
   const title =
     page === 'calendar'
       ? '대시보드'
+      : page === 'week'
+        ? '이번 주'
+      : page === 'record'
+        ? '기록'
       : page === 'tools'
         ? '업무딸깍'
         : page === 'mail'

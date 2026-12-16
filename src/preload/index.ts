@@ -7,13 +7,13 @@ import { FEATURES } from '../shared/edition';
 import type { CalendarKind, CalendarRange, CalendarView, MineItem } from '../shared/calendar';
 import { IPC, type IpcReply } from '../shared/ipc';
 import { DASHBOARD_EVENT_KINDS, DASHBOARD_IPC as D, type DashboardEventKind } from '../shared/dashboardIpc';
-import type { WeeklyHistoryWeek, WeeklyLineRef, WeeklyView } from '../shared/weekly';
+import type { WeeklyHistoryWeek, WeeklyLineRef, WeeklyRecordWeek, WeeklyView } from '../shared/weekly';
 import type { DashboardSettings } from '../shared/dashboard';
 import type { StudyView } from '../shared/study';
 import type { GreetingView } from '../shared/greeting';
 import type { NewsView } from '../shared/news';
 import type { TrendsView } from '../shared/trends';
-import type { TarotView } from '../shared/tarot';
+import type { TarotLogEntry, TarotView } from '../shared/tarot';
 import type {
   ContextInfo,
   KnowledgeSummary,
@@ -610,6 +610,7 @@ const api: RadarAPI = {
   weeklyEdit: (monday: string, ref: WeeklyLineRef, text: string) => invoke<WeeklyView>(D.weeklyEdit, monday, ref, text),
   weeklyRemove: (monday: string, ref: WeeklyLineRef) => invoke<WeeklyView>(D.weeklyRemove, monday, ref),
   weeklyCarry: (monday: string, refs: WeeklyLineRef[]) => invoke<WeeklyView>(D.weeklyCarry, monday, refs),
+  weeklyPostpone: (monday: string, refs: WeeklyLineRef[]) => invoke<WeeklyView>(D.weeklyPostpone, monday, refs),
   weeklyHideCarry: (monday: string) => invoke<WeeklyView>(D.weeklyHideCarry, monday),
   weeklyReport: (monday: string) => invoke<{ file: string }>(D.weeklyReport, monday),
   getDashboard: () => invoke<DashboardSettings>(D.getDashboard),
@@ -631,6 +632,8 @@ const api: RadarAPI = {
   openTrend: (id: string) => invoke<void>(D.openTrend, id),
   getTarot: () => invoke<TarotView | null>(D.getTarot),
   drawTarot: () => invoke<TarotView>(D.drawTarot),
+  getTarotLog: () => invoke<TarotLogEntry[]>(D.getTarotLog),
+  getWeeklyRecord: (monday: string) => invoke<WeeklyRecordWeek[]>(D.getWeeklyRecord, monday),
   onDashboardEvent,
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),

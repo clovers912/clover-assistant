@@ -283,7 +283,7 @@ describe('MailboxService', () => {
         ],
       }),
     );
-    const { svc } = setup({ serverFlags: () => snap });
+    const { root, svc } = setup({ serverFlags: () => snap });
     await svc.start();
     const page = svc.list(ALL);
     const names = page.folders.map((f) => f.name);
@@ -304,6 +304,21 @@ describe('MailboxService', () => {
     // 중분류를 누르면 하위 메일함까지(subfolders) — 없으면 그 이름의 메일함만
     expect(svc.list({ ...ALL, folder: '거래처' }).total).toBe(0);
     expect(svc.list({ ...ALL, folder: '거래처', subfolders: true }).total).toBeGreaterThan(0);
+    // 그룹웨어에서 D 를 지움(받은 폴더 INBOX 를 다 읽었는데 어디에도 없음) → 안 읽음에서 빠진다(2026-12-15).
+    // 수집기는 받을 때 폴더·읽음을 적는다 — D 를 그 모양(INBOX · 안 읽음)으로 다시 쓴다
+    writeFile(root, D, mailText({ subject: '자재 단가 문의 드립니다', date: '2026-09-21T11:00:00+09:00', messageId: 'd@dr', folder: '대륙물산', from: '박담당 <park@daeryuk.example>', imapFolder: 'INBOX', seen: false }), Date.now() + 5_000);
+    snap = parseServerFlags(
+      JSON.stringify({ version: 1, at: 't1b', since: '2026-09-14', folders: ['INBOX', 'INBOX/거래처/한결'], mails: [{ mid: '<b@hg>', folder: 'INBOX/거래처/한결', seen: true }, { mid: '<c@hg>', folder: 'INBOX/거래처/한결', seen: true }] }),
+    );
+    await svc.refresh();
+    expect(svc.summary().unread).toBe(1);
+    expect(svc.list(ALL).folders.find((f) => f.name === '받은편지함')?.unread).toBe(0);
+    // INBOX 를 열지 못한 스냅숏(folders 에 없음)이면 지웠다고 보지 않는다 — 받을 때 상태
+    snap = parseServerFlags(
+      JSON.stringify({ version: 1, at: 't1c', since: '2026-09-14', folders: ['INBOX/거래처/한결'], mails: [{ mid: '<b@hg>', folder: 'INBOX/거래처/한결', seen: true }, { mid: '<c@hg>', folder: 'INBOX/거래처/한결', seen: true }] }),
+    );
+    await svc.refresh();
+    expect(svc.summary().unread).toBe(2);
     // 그룹웨어에서 D 를 읽음 → 수집기가 스냅숏을 새로 씀 → 다음 확인에서 반영
     snap = parseServerFlags(
       JSON.stringify({ version: 1, at: 't2', since: '2026-09-14', folders: ['INBOX'], mails: [{ mid: '<b@hg>', folder: 'INBOX/거래처/한결', seen: true }, { mid: '<c@hg>', folder: 'INBOX/거래처/한결', seen: true }, { mid: '<d@dr>', folder: 'INBOX', seen: true }] }),

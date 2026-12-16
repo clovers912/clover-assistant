@@ -25,6 +25,12 @@ describe('parseServerFlags', () => {
     expect(f.byKey.get(mailKeyOf('b@x', undefined, ''))).toEqual({ folders: ['INBOX/도입/알엠피'], seen: false });
     expect(f.sinceMs).toBe(new Date(2026, 10, 2).getTime());
   });
+  it('다 읽은 폴더 목록(folders) — 없거나 틀린 값은 빈 목록', () => {
+    const ok = parseServerFlags(JSON.stringify({ version: 1, at: 't', since: '2026-11-02', folders: ['INBOX', 'Sent', 3, ''], mails: [] }))!;
+    expect([...ok.folders]).toEqual(['INBOX', 'Sent']);
+    const none = parseServerFlags(JSON.stringify({ version: 1, at: 't', since: '2026-11-02', mails: [] }))!;
+    expect(none.folders.size).toBe(0);
+  });
   it('모양이 틀리면 null', () => {
     expect(parseServerFlags('{')).toBeNull();
     expect(parseServerFlags(JSON.stringify({ version: 2, at: 'x', since: '2026-11-02', mails: [] }))).toBeNull();
@@ -81,6 +87,10 @@ describe('mailFlags — 서버 읽음 상태와 맞춤', () => {
     expect(mailFlags(old, undefined, baseline - 30 * 86_400_000, { sinceMs: since }).unread).toBe(false);
     expect(mailFlags({ ...mail, serverSeen: true }, undefined, baseline, { sinceMs: since }).unread).toBe(false);
     expect(mailFlags({ ...mail, serverSeen: false }, undefined, baseline, { sinceMs: since }).unread).toBe(true);
+  });
+  it('서버에서 없어진 메일(받은 폴더를 다 읽었는데 어디에도 없음)은 안 읽음으로 세지 않는다 — 앱 표시는 그대로 먼저', () => {
+    expect(mailFlags({ ...mail, serverSeen: false }, undefined, baseline, { sinceMs: since, gone: true }).unread).toBe(false);
+    expect(mailFlags({ ...mail, serverSeen: false }, { unread: '2026-12-02T10:00:00Z' }, baseline, { sinceMs: since, gone: true }).unread).toBe(true);
   });
   it('앱에서 직접 한 표시가 먼저다', () => {
     expect(mailFlags(mail, { read: '2026-12-02T10:00:00Z' }, baseline, { sinceMs: since, seen: false }).unread).toBe(false);

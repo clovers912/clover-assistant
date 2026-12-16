@@ -28,6 +28,18 @@ export const WIKI_MENU_ENABLED = false;
  */
 export const TASKS_MENU_ENABLED = false;
 
+/**
+ * 풀스크린 「이번 주」 보드 — 「할 일」 자리(소유자 결정 2026-12-15, 후보 1번 「순차적으로 진행」): 지난주 남은 것 → 이번 주 → 다음 주
+ * 세 칸에서 주간 할 일을 당겨 오고 미룬다. 출근 루틴(캘린더·주간 할 일 확인 → 지난주 것 당겨 오기)에 맞춘 화면
+ */
+export const WEEK_BOARD_ENABLED = true;
+
+/**
+ * 풀스크린 「기록」(소유자 결정 2026-12-15, 후보 2번): 지난 12주의 주간 파일 — 끝낸 것 · 남은 것 · 클로버 · 그 주 일정 수 · 뽑은 카드.
+ * 읽기만 한다
+ */
+export const RECORD_PAGE_ENABLED = true;
+
 export const WIKI_MENU_OFF ='위키 반영은 쓰지 않습니다(이 PC 설정)';
 
 /** 반영 대기열에 넣는 main 핸들러의 문지기 */

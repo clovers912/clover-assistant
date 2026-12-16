@@ -653,3 +653,68 @@
   font-weight: 700;
 }
 .mail-groups-foot { margin: 0; font-size: 11px; color: var(--text-3, #9a8f80); }
+
+/* ── 「이번 주」 보드(2026-12-15): 지난주 남은 것 → 이번 주 → 다음 주 ── */
+.wb { display: flex; flex-direction: column; gap: 14px; }
+.wb-head { flex-wrap: wrap; }
+.wb-head .detail-title { display: flex; align-items: baseline; gap: 10px; }
+.wb-range { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.wb-report { margin-left: auto; }
+.wb-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1099px) {
+  .wb-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .wb-prev { grid-column: 1 / -1; }
+}
+.wb-prev { background: color-mix(in srgb, var(--surface) 82%, var(--butter, #f6e6b4)); }
+.wb-left .todo-text { flex: 1; min-width: 0; }
+.wb-prev-foot { margin: 8px 0 0; font-size: 12px; color: var(--ink-2); }
+/* 옮기기 단추(다음 주로 · 이번 주로) — 줄에 올리면 진해진다 */
+.todo-move {
+  flex: none;
+  border: 0;
+  border-radius: 99px;
+  padding: 3px 10px;
+  min-height: 28px;
+  background: var(--mint);
+  color: var(--mint-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.todo--board .ck:hover .todo-move,
+.todo-move:focus-visible { opacity: 1; }
+.todo--board .todo-text { flex: 1; min-width: 0; }
+
+/* ── 「기록」(2026-12-15): 지난 12주 — 새 주가 앞 ── */
+.rec { display: flex; flex-direction: column; gap: 14px; }
+.rec-head .detail-title { display: flex; align-items: baseline; gap: 10px; }
+.rec-sum { margin: 0 0 0 auto; font-size: 13px; color: var(--ink-2); }
+.rec-sum b { color: var(--ink); font-size: 15px; }
+.rec-weeks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.rec-week-head { display: flex; align-items: center; gap: 8px; }
+.rec-week-head .dash-h { margin: 0; }
+.rec-leaves { margin-left: auto; display: inline-flex; align-items: center; gap: 1px; }
+.rec-none { color: var(--ink-3); }
+.rec-stats { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 6px 0 8px; font-size: 12px; color: var(--ink-2); }
+.rec-cards { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.rec-card { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 4px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+.rec-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.rec-done { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.4; word-break: keep-all; }
+.rec-done::before { content: ''; position: absolute; left: 3px; top: 0.45em; width: 7px; height: 7px; border-radius: 50%; background: var(--clover, #5aa67e); }
+.rec-more { margin: 6px 0 0; }
+.rec-left { margin: 8px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.45; word-break: keep-all; }

@@ -1180,6 +1180,25 @@ async function shootCalendar(full, opts, written) {
     await full.getByTestId('nav-calendar').click();
     await full.getByTestId('calendar-page').waitFor({ state: 'visible', timeout: 15_000 });
   }
+  // 「이번 주」 보드(2026-12-15)
+  if (await full.getByTestId('nav-week').count()) {
+    await full.getByTestId('nav-week').click();
+    await full.getByTestId('week-page').waitFor({ state: 'visible', timeout: 15_000 });
+    await settle(full);
+    const wp = path.join(opts.out, 'week.png');
+    await full.screenshot({ path: wp });
+    written.push(['이번 주', wp]);
+    if (await full.getByTestId('nav-record').count()) {
+      await full.getByTestId('nav-record').click();
+      await full.getByTestId('record-page').waitFor({ state: 'visible', timeout: 15_000 });
+      await settle(full);
+      const rp = path.join(opts.out, 'record.png');
+      await full.screenshot({ path: rp });
+      written.push(['기록', rp]);
+    }
+    await full.getByTestId('nav-calendar').click();
+    await full.getByTestId('calendar-page').waitFor({ state: 'visible', timeout: 15_000 });
+  }
   const more = full.getByTestId('cal-more');
   const moreCount = await more.count();
   if (moreCount) await more.first().click();

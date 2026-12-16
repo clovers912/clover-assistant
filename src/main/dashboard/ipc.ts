@@ -15,9 +15,9 @@ import {
 import type { GreetingView } from '../../shared/greeting';
 import type { NewsView } from '../../shared/news';
 import type { TrendsView } from '../../shared/trends';
-import type { TarotView } from '../../shared/tarot';
+import type { TarotLogEntry, TarotView } from '../../shared/tarot';
 import { STUDY_FILE_RE, type StudyView } from '../../shared/study';
-import { weekOf, weeklyTextProblem, type WeeklyHistoryWeek, type WeeklyLineRef, type WeeklyView } from '../../shared/weekly';
+import { weekOf, weeklyTextProblem, type WeeklyHistoryWeek, type WeeklyRecordWeek, type WeeklyLineRef, type WeeklyView } from '../../shared/weekly';
 import type { DashboardStore } from './store';
 import { launchSpecOf, toolPathProblem, type LaunchSpec } from './tools';
 import type { WeeklyService } from '../weekly/service';
@@ -33,14 +33,14 @@ export { DASHBOARD_IPC, DASHBOARD_EVENT_KINDS, type DashboardEventKind } from '.
 
 
 export interface DashboardIpcDeps {
-  weekly: Pick<WeeklyService, 'view' | 'history' | 'add' | 'setDone' | 'edit' | 'remove' | 'carry' | 'hideCarry'>;
+  weekly: Pick<WeeklyService, 'view' | 'history' | 'record' | 'add' | 'setDone' | 'edit' | 'remove' | 'carry' | 'postpone' | 'hideCarry'>;
   store: Pick<DashboardStore, 'get' | 'update'>;
   study: Pick<StudyService, 'view' | 'resolve'>;
   news: Pick<NewsService, 'view' | 'linkOf'>;
   /** 지금 뜨는 검색어(없으면 빈 목록) */
   trends?: Pick<TrendsService, 'view' | 'linkOf'>;
   /** 오늘의 타로(사이드바 — 없으면 뽑을 수 없음) */
-  tarot?: Pick<TarotService, 'view' | 'draw'>;
+  tarot?: Pick<TarotService, 'view' | 'draw' | 'log'>;
   weather: Pick<WeatherService, 'current'>;
   /** 앱을 띄울 때 그날 첫 실행이었나 */
   firstToday: () => boolean;
@@ -123,6 +123,7 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
   // ---- 주간 할 일
   handle(C.getWeekly, (_e, monday): WeeklyView => d.weekly.view(requireMonday(monday)));
   handle(C.getWeeklyHistory, (_e, monday): WeeklyHistoryWeek[] => d.weekly.history(requireMonday(monday)));
+  handle(C.getWeeklyRecord, (_e, monday): WeeklyRecordWeek[] => d.weekly.record(requireMonday(monday)));
   handle(C.weeklyAdd, (_e, monday, text): WeeklyView => (canWrite(), wrote(d.weekly.add(requireMonday(monday), requireText(text)))));
   handle(C.weeklySetDone, (_e, monday, ref, done): WeeklyView => {
     if (typeof done !== 'boolean') throw bad('완료 여부');
@@ -135,6 +136,11 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
     if (!Array.isArray(refs) || refs.length < 1 || refs.length > 50) throw bad('가져올 줄');
     canWrite();
     return wrote(d.weekly.carry(requireMonday(monday), refs.map(requireRef)));
+  });
+  handle(C.weeklyPostpone, (_e, monday, refs): WeeklyView => {
+    if (!Array.isArray(refs) || refs.length < 1 || refs.length > 50) throw bad('미룰 줄');
+    canWrite();
+    return wrote(d.weekly.postpone(requireMonday(monday), refs.map(requireRef)));
   });
   handle(C.weeklyHideCarry, (_e, monday): WeeklyView => wrote(d.weekly.hideCarry(requireMonday(monday))));
   // 주간보고 초안 — 저장 폴더가 없어졌으면 다시 고르게 하고 기억한 뒤 한 번 더. 취소면 빈 경로
@@ -253,6 +259,7 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
 
   // ---- 오늘의 타로 — 인자 없음. 뽑기는 main 이 하고 하루 한 장으로 묶는다
   handle(C.getTarot, (): TarotView | null => d.tarot?.view() ?? null);
+  handle(C.getTarotLog, (): TarotLogEntry[] => d.tarot?.log() ?? []);
   handle(C.drawTarot, (): TarotView => {
     if (!d.tarot) throw new Error('타로를 뽑을 수 없습니다');
     return d.tarot.draw();
