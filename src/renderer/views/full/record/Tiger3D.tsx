@@ -11,9 +11,13 @@ import frontPng from '../../../assets/tiger3d/front.png';
 import backPng from '../../../assets/tiger3d/back.png';
 import facesPng from '../../../assets/tiger3d/faces.png';
 
-export type Tiger3DAct = 'idle' | 'walk' | 'water' | 'pet' | 'rest';
+export type Tiger3DAct = 'idle' | 'walk' | 'water' | 'pet' | 'rest' | 'look';
 
 /** 표정 모음 칸 번호(3×3) */
+/** 표정 고르기 단추 이름 — 표정 모음 칸 순서 그대로 */
+export const TIGER_FACE_NAMES = ['시큰둥', '신남', '시무룩', '버럭', '깜짝', '뿌듯', '윙크', '흥', '하품'] as const;
+export { facesPng as tigerFacesPng };
+
 const FACE = { grumpy: 0, happy: 1, sad: 2, angry: 3, surprised: 4, proud: 5, wink: 6, huff: 7, yawn: 8 } as const;
 const MOOD_FACE: Record<TigerMood, number> = { idle: FACE.proud, busy: FACE.angry, done: FACE.happy, night: FACE.yawn };
 
@@ -225,7 +229,7 @@ type Pose = Record<'uLegL' | 'uLegR' | 'uArmLx' | 'uArmRx' | 'uArmLz' | 'uArmRz'
 const REST: Pose = { uLegL: 0, uLegR: 0, uArmLx: 0, uArmRx: 0, uArmLz: 0, uArmRz: 0, uHeadZ: 0, uHeadX: 0, uTail: 0, uWaddle: 0, uSquash: 1, uBob: 0 };
 
 /** 동작·경과 시간 → 자세 · 몸 방향 · 표정(쉐이더 값) */
-function poseOf(act: Tiger3DAct, t: number, at: number, dir: 1 | -1, mood: TigerMood): { p: Pose; yaw: number; face: number; can: number } {
+function poseOf(act: Tiger3DAct, t: number, at: number, dir: 1 | -1, mood: TigerMood, pick: number): { p: Pose; yaw: number; face: number; can: number } {
   const p: Pose = { ...REST, uTail: Math.sin(t * 1.6) * 0.25 };
   const up = Math.min(1, at / 0.35);
   if (act === 'walk') {
@@ -279,6 +283,11 @@ function poseOf(act: Tiger3DAct, t: number, at: number, dir: 1 | -1, mood: Tiger
     });
     return { p, yaw: 0, face: at < 1.4 ? FACE.yawn : FACE.grumpy, can: 0 };
   }
+  if (act === 'look') {
+    // 고른 표정: 고개를 들어 우리를 올려다본다
+    Object.assign(p, { uHeadX: LOOK_UP * up, uBob: Math.abs(Math.sin(at * 6)) * 0.03 * (1 - Math.min(1, at / 1.2)), uTail: Math.sin(t * 5) * 0.4 });
+    return { p, yaw: 0, face: pick, can: 0 };
+  }
   // 가만히: 우리를 올려다보며 기분 표정
   Object.assign(p, { uHeadX: LOOK_UP * 0.7, uBob: Math.abs(Math.sin(t * 2)) * 0.015, uHeadZ: Math.sin(t * 0.9) * 0.06 });
   return { p, yaw: 0, face: MOOD_FACE[mood], can: 0 };
@@ -288,6 +297,7 @@ export function Tiger3D({
   act,
   dir,
   mood,
+  pick = 0,
   still,
   onFail,
 }: {
@@ -295,18 +305,21 @@ export function Tiger3D({
   /** 오른쪽 1 · 왼쪽 -1 */
   dir: 1 | -1;
   mood: TigerMood;
+  /** act 가 'look' 일 때 지을 표정(TIGER_FACE_NAMES 순서) */
+  pick?: number;
   /** 움직임 줄이기 — 동작이 바뀔 때 한 장만 그린다 */
   still: boolean;
   onFail: () => void;
 }): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ act, dir, mood, since: performance.now() });
+  const live = useRef({ act, dir, mood, pick, since: performance.now() });
   const kick = useRef<() => void>(() => {});
-  if (live.current.act !== act) live.current.since = performance.now();
+  if (live.current.act !== act || live.current.pick !== pick) live.current.since = performance.now();
   live.current.act = act;
   live.current.dir = dir;
   live.current.mood = mood;
-  useEffect(() => kick.current(), [act, dir, mood]);
+  live.current.pick = pick;
+  useEffect(() => kick.current(), [act, dir, mood, pick]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -323,10 +336,10 @@ export function Tiger3D({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(el.clientWidth, el.clientHeight, false);
     const scene = new THREE.Scene();
-    const cam = new THREE.PerspectiveCamera(26, el.clientWidth / el.clientHeight, 0.1, 50);
+    const cam = new THREE.PerspectiveCamera(30, el.clientWidth / el.clientHeight, 0.1, 50);
     // 밭을 내려다보는 각도(45°) — 호랑이는 뒤로 젖혀 얼굴이 우리를 본다
     cam.position.set(0, 4.3, 4.3);
-    cam.lookAt(0, 0.95, 0.2);
+    cam.lookAt(0, 1.12, 0.2);
 
     loadAssets()
       .then(({ geo, back, faces }) => {
@@ -379,7 +392,7 @@ export function Tiger3D({
           const L = live.current;
           const t = (now - t0) / 1000;
           const at = (now - L.since) / 1000;
-          const { p, yaw: want, face, can: canK } = poseOf(L.act, t, at, L.dir, L.mood);
+          const { p, yaw: want, face, can: canK } = poseOf(L.act, t, at, L.dir, L.mood, L.pick);
           for (const [k, v] of Object.entries(p)) {
             const u = U[k];
             u.value = still ? v : (u.value as number) + (v - (u.value as number)) * 0.35;

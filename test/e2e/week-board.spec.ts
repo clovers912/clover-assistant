@@ -106,8 +106,14 @@ test.describe('이번 주 보드', () => {
     await plant.click();
     await expect(full.getByTestId('farm-tiger')).toHaveAttribute('data-act', 'water', { timeout: 15_000 });
     await expect(plant).toHaveClass(/is-watered/);
-    await full.getByTestId('farm-tiger').getByRole('button').click();
+    // 머리 쪽을 눌러도 쓰다듬는다(예전엔 발밑만 눌렸다)
+    await full.getByTestId('farm-tiger').getByRole('button').click({ position: { x: 32, y: 14 } });
     await expect(full.getByTestId('farm-tiger-talk')).not.toHaveText('');
     await expect(full.getByTestId('farm-tiger')).toHaveAttribute('data-act', 'pet');
+    // 표정 고르기(2026-12-18) — 누르면 그 표정으로 올려다본다
+    await expect(full.getByTestId('farm-face')).toHaveCount(9);
+    await full.getByRole('button', { name: '호랑이 표정: 신남' }).click();
+    await expect(full.getByTestId('farm-tiger')).toHaveAttribute('data-act', 'look');
+    await expect(full.getByRole('button', { name: '호랑이 표정: 신남' })).toHaveClass(/is-on/);
   });
 });

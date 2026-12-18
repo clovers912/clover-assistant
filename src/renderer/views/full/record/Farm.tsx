@@ -10,19 +10,30 @@ import { cls } from '../../../lib/cls';
 import tigerPng from '../../../assets/tiger.png';
 import { CloverLeaves } from '../../../components/CloverLeaves';
 import { CropArt, WateringCan } from './CropArt';
-import { Tiger3D } from './Tiger3D';
+import { TIGER_FACE_NAMES, Tiger3D, tigerFacesPng } from './Tiger3D';
 
-const TIGER = 60;
+const TIGER = 44;
+/** 누르는 자리 = 보이는 호랑이 몸 전체(발 기준 너비·높이) — 발밑 44px 만 눌리던 것(소유자 2026-12-18 「아래 있을때는 클릭이 안된다」) */
+const HIT_W = 64;
+const HIT_H = 86;
+/** 혼자 다닐 때 고를 표정(뿌듯·신남·깜짝·윙크·흥) */
+const AUTO_FACES = [5, 1, 4, 6, 7];
 /** 3D 호랑이 그림 반폭 — 밭 가장자리에서 잘리지 않게 이만큼 띄운다 */
-const EDGE = 64;
+const EDGE = 48;
+/** 발에서 머리 꼭대기까지(3D 그림 높이 98 - 발 밑 여백 10) — 밭 상자 위로 넘어가 머리가 잘리지 않게 이보다 아래로만 걷는다 */
+const HEAD = 92;
 /** px/초 */
 const WALK_SPEED = 95;
 const WATER_MS = 1_700;
 const PET_MS = 1_400;
 const REST_MS = 2_600;
 const TALK_MS = 4_000;
+/** 고른 표정을 짓는 시간 */
+const LOOK_MS = 3_000;
+/** 표정 단추: 표정 모음(768px, 칸 256px)에서 얼굴 둘레 150px 만 34px 단추에 */
+const FACE_Z = 34 / 150;
 
-type Act = 'idle' | 'walk' | 'water' | 'pet' | 'rest';
+type Act = 'idle' | 'walk' | 'water' | 'pet' | 'rest' | 'look';
 interface TigerState {
   /** 발 위치(밭 상자 기준) */
   x: number;
@@ -52,6 +63,7 @@ function Row({ row, watered, onWater, onSign }: { row: FarmRow; watered: string 
               type="button"
               className={cls('farm-plant', p.ripe ? 'is-ripe' : 'is-sprout', watered === key && 'is-watered')}
               data-testid="farm-plant"
+              data-key={key}
               data-ripe={p.ripe ? '1' : '0'}
               title={`${p.ripe ? '끝냄' : '남음'} · ${p.text}`}
               aria-label={`${p.text} — 물 주기`}
@@ -98,11 +110,15 @@ export function Farm({
   const [placed, setPlaced] = useState(false);
   const [watered, setWatered] = useState<string | null>(null);
   const [talk, setTalk] = useState<string | null>(null);
+  /** 고른 표정(TIGER_FACE_NAMES 순서) — 소유자 2026-12-18 「표정 내가 고를 수 없는거야?」 */
+  const [pick, setPick] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const pos = useRef({ x: EDGE, y: 0 });
   const busy = useRef(false);
   const lastTalk = useRef<string | undefined>(undefined);
   const still = useMemo(reducedMotion, []);
+  /** 혼자 다닐 때 쓰는 물 주기·표정 — 아래에서 만든 함수를 담는다(idle 보다 뒤에 만들어져서) */
+  const auto = useRef<{ water: () => boolean; look: (face: number) => void }>({ water: () => false, look: () => {} });
   // 3D 호랑이를 못 그리면(WebGL 없음) 예전 그림 호랑이
   const [flat, setFlat] = useState(false);
   const onFail3D = useCallback(() => setFlat(true), []);
@@ -123,13 +139,16 @@ export function Farm({
     const plots = [...el.querySelectorAll<HTMLElement>('.farm-plot')].map((p) => p.getBoundingClientRect());
     const pts: { x: number; y: number }[] = [];
     const bottom = b.height - 8;
-    for (let i = 0; i < 4; i++) pts.push({ x: EDGE + Math.random() * Math.max(0, b.width - EDGE * 2), y: bottom });
+    // 아래 길 오른쪽 끝은 표정 단추 자리 — 그 앞까지만
+    const faces = el.querySelector<HTMLElement>('.farm-faces')?.offsetWidth ?? 0;
+    for (let i = 0; i < 4; i++) pts.push({ x: EDGE + Math.random() * Math.max(0, b.width - EDGE * 2 - faces), y: bottom });
     for (let i = 0; i + 1 < plots.length; i++) {
       const a = plots[i];
       const c = plots[i + 1];
       if (Math.abs(a.top - c.top) > 4) continue; // 줄이 바뀐 자리는 길이 아니다
       const gx = (a.right + c.left) / 2 - b.left;
-      pts.push({ x: gx, y: a.top - b.top + TIGER + Math.random() * Math.max(0, a.height - TIGER) });
+      const top = Math.max(HEAD, a.top - b.top + TIGER);
+      pts.push({ x: gx, y: top + Math.random() * Math.max(0, a.bottom - b.top - top) });
     }
     return pts[Math.floor(Math.random() * pts.length)] ?? null;
   }, []);
@@ -156,7 +175,14 @@ export function Farm({
         later(next, 3_000); // 창이 안 보이면 쉬었다 다시 본다
         return;
       }
-      if (Math.random() < 0.25) {
+      // 혼자서도 가끔 물을 주고 표정을 짓는다(소유자 2026-12-18 「자동으로 물 주고 표정도 짓게」)
+      const r = Math.random();
+      if (r < 0.2 && auto.current.water()) return;
+      if (r >= 0.2 && r < 0.35) {
+        auto.current.look(AUTO_FACES[Math.floor(Math.random() * AUTO_FACES.length)]);
+        return;
+      }
+      if (r >= 0.35 && r < 0.55) {
         setTiger((t) => ({ ...t, act: 'rest' }));
         later(() => {
           if (!busy.current) idle();
@@ -193,7 +219,7 @@ export function Farm({
     const b = el.getBoundingClientRect();
     const r = plant.getBoundingClientRect();
     const x = Math.max(EDGE, Math.min(b.width - EDGE, r.right - b.left + TIGER / 2 - 6));
-    const y = r.bottom - b.top + 4;
+    const y = Math.max(HEAD, r.bottom - b.top + 4);
     walkTo(x, y, () => {
       setTiger((t) => ({ ...t, face: -1, act: 'water' }));
       setWatered(key);
@@ -213,6 +239,25 @@ export function Farm({
     setTiger((t) => ({ ...t, act: 'pet', dur: 0 }));
     later(() => setTalk(null), TALK_MS);
     later(idle, PET_MS);
+  };
+
+  const look = (face: number): void => {
+    clearAll();
+    busy.current = true;
+    setPick(face);
+    setTiger((t) => ({ ...t, act: 'look', dur: 0 }));
+    later(idle, LOOK_MS);
+  };
+
+  auto.current = {
+    water: () => {
+      const plants = [...(box.current?.querySelectorAll<HTMLElement>('.farm-plant') ?? [])];
+      const el = plants[Math.floor(Math.random() * plants.length)];
+      if (!el?.dataset.key) return false;
+      water(el, el.dataset.key);
+      return true;
+    },
+    look,
   };
 
   const toWeek = (key: string, monday: string): void => {
@@ -253,12 +298,28 @@ export function Farm({
           </section>
         ))}
       </div>
+      {placed && !flat && (
+        <div className="farm-faces" role="group" aria-label="호랑이 표정 고르기" data-testid="farm-faces">
+          {TIGER_FACE_NAMES.map((name, i) => (
+            <button
+              key={name}
+              type="button"
+              className={cls('farm-face', tiger.act === 'look' && pick === i && 'is-on')}
+              data-testid="farm-face"
+              aria-label={`호랑이 표정: ${name}`}
+              title={name}
+              style={{ backgroundImage: `url(${tigerFacesPng})`, backgroundSize: `${768 * FACE_Z}px`, backgroundPosition: `${-((i % 3) * 256 + 35) * FACE_Z}px ${-(Math.floor(i / 3) * 256 + 50) * FACE_Z}px` }}
+              onClick={() => look(i)}
+            />
+          ))}
+        </div>
+      )}
       {placed && (
         <div
           className={cls('farm-tiger', `is-${tiger.act}`)}
           data-testid="farm-tiger"
           data-act={tiger.act}
-          style={{ left: tiger.x - TIGER / 2, top: tiger.y - TIGER, transitionDuration: `${tiger.dur}ms` }}
+          style={{ left: tiger.x - HIT_W / 2, top: tiger.y - HIT_H, transitionDuration: `${tiger.dur}ms` }}
         >
           {talk && (
             <p className="farm-tiger-talk" role="status" data-testid="farm-tiger-talk">
@@ -272,7 +333,7 @@ export function Farm({
                 {tiger.act === 'water' && <WateringCan />}
               </span>
             ) : (
-              <Tiger3D act={tiger.act} dir={tiger.face} mood={tigerMood(facts)} still={still} onFail={onFail3D} />
+              <Tiger3D act={tiger.act} dir={tiger.face} mood={tigerMood(facts)} pick={pick} still={still} onFail={onFail3D} />
             )}
             {tiger.act === 'pet' && (
               <span className="farm-hearts" aria-hidden="true">
