@@ -71,7 +71,7 @@ import { useMe } from '../hooks/useMe';
 import { useSetup } from '../hooks/useSetup';
 import { useTeamSync } from '../hooks/useTeamSync';
 import { draftUnavailableOf, useDraftEngine } from '../hooks/useDraftEngine';
-import { parseSettingsFocus } from '../../shared/ipc';
+import { FOCUS_RECORD_VIEW, parseSettingsFocus } from '../../shared/ipc';
 import { useTeamTasks, type TeamTasksHook } from '../hooks/useTeamTasks';
 import type { SnapshotHook } from '../hooks/useSnapshot';
 import { useVocActions, useVocBoard } from '../hooks/useVocBoard';
@@ -476,7 +476,7 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
       </>
       )}
       <div className="nav-foot">
-        {SIDEBAR_GARDEN_ENABLED && CALENDAR_ENABLED && <NavGarden today={today} />}
+        {SIDEBAR_GARDEN_ENABLED && CALENDAR_ENABLED && <NavGarden today={today} onField={RECORD_PAGE_ENABLED ? () => onPage('record') : undefined} />}
         {snapshot?.partial && <PartialNote />}
         {snapshot && snapshot.warnings.length > 0 && <Warnings warnings={snapshot.warnings} />}
         {snapshot && (
@@ -1235,6 +1235,10 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         if (taskId === FOCUS_SEARCH_VIEW) {
           setPage('search');
           setSearchFocus((n) => n + 1);
+          return;
+        }
+        if (taskId === FOCUS_RECORD_VIEW && RECORD_PAGE_ENABLED && CALENDAR_ENABLED) {
+          setPage('record');
           return;
         }
         if (taskId === FOCUS_CHANGES_VIEW) {

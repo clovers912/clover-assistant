@@ -3,3 +3,8 @@ declare module '*.png' {
   const src: string;
   export default src;
 }
+// `?inline` 은 파일을 data: 주소로 번들에 넣는다(3D 호랑이 모델 — fetch 없이 읽는다)
+declare module '*?inline' {
+  const src: string;
+  export default src;
+}

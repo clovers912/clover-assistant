@@ -62,4 +62,6 @@ export default defineConfig({
   // 화면에 보이는 앱 버전(제목 막대·사이드바). 자동 업데이트로 바뀐 버전을 눈으로 확인하는 데 쓴다.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: { port: DEV_PORT, strictPort: true },
+  // 「기록」 밭 3D 호랑이 모델(.bin) — `?inline` 으로 번들에 data: 주소로 넣는다(connect-src 'none' 이라 fetch 하지 않는다)
+  assetsInclude: ['**/*.bin'],
 });

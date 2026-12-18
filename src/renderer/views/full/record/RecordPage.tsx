@@ -1,15 +1,17 @@
-// 「기록」(포크 2026-12-15 — 소유자 「할 일 자리」 2번: 들판을 크게 — 「지난달에 뭐 했지?」).
+// 「기록」(포크 2026-12-15 — 소유자 「할 일 자리」 2번: 들판을 크게 — 「지난달에 뭐 했지?」). 맨 위는 달별 밭 + 호랑이(2026-12-16).
 // 지난 12주(이번 주 포함, 주간 파일이 있는 주만)를 새 주부터: 클로버 잎 · 끝낸 것 · 남은 것 · 그 주 일정 수 · 그 주에 뽑은 카드.
 // 읽기만 한다 — 주간 파일(main 이 읽음) · 달력 캐시(getCalendar) · 타로 기록(getTarotLog).
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { CalendarView } from '../../../../shared/calendar';
 import { potPlants } from '../../../../shared/cloverPot';
+import { farmMonths } from '../../../../shared/farm';
 import { TAROT_CARDS, type TarotLogEntry } from '../../../../shared/tarot';
 import { WEEKLY_RECORD_WEEKS, shiftWeek, weekOf, type WeeklyRecordWeek } from '../../../../shared/weekly';
 import { CloverLeaves } from '../../../components/CloverLeaves';
 import { useDashboardPiece } from '../../../hooks/useDashboardPiece';
 import { getRadar } from '../../../api';
 import { TarotArt } from '../../sidebar/TarotArt';
+import { Farm } from './Farm';
 
 const DONE_SHOWN = 6;
 
@@ -116,6 +118,23 @@ export function RecordPage({ today }: { today: string }): ReactElement {
   const doneAll = weeks.reduce((n, w) => n + w.done.length, 0);
   const fourWeeks = weeks.filter((w) => w.total > 0 && w.done.length >= w.total).length;
   const log = tarot.value ?? [];
+  const months = useMemo(() => farmMonths(weeks), [weeks]);
+  const [picked, setPicked] = useState<string | null>(null);
+  // 기본은 가장 최근 달(이번 달)
+  const monthKey = picked && months.some((m) => m.key === picked) ? picked : (months[months.length - 1]?.key ?? null);
+  const month = months.find((m) => m.key === monthKey) ?? null;
+  const inMonth = new Set(month?.rows.map((r) => r.monday) ?? []);
+  const shown = weeks.filter((w) => inMonth.has(w.monday));
+  const thisWeek = weeks.find((w) => w.monday === monday);
+  const now = new Date();
+  const facts = {
+    hour: now.getHours(),
+    weekday: now.getDay(),
+    eventsToday: null,
+    total: thisWeek?.total ?? 0,
+    done: thisWeek?.done.length ?? 0,
+    carry: 0,
+  };
 
   return (
     <div className="dash scroll rec" data-testid="record-page">
@@ -136,8 +155,14 @@ export function RecordPage({ today }: { today: string }): ReactElement {
         </p>
       )}
       {rec.value && weeks.length === 0 && <p className="dash-empty">아직 주간 파일이 없어요. 「이번 주」에서 할 일을 적으면 여기 쌓여요.</p>}
+      {weeks.length > 0 && <Farm weeks={weeks} facts={facts} selected={monthKey} onSelect={setPicked} />}
+      {month && (
+        <h2 className="rec-month-title" data-testid="rec-month-title">
+          {month.label} 주별 기록
+        </h2>
+      )}
       <ul className="rec-weeks">
-        {weeks.map((w) => (
+        {shown.map((w) => (
           <WeekCard key={w.monday} week={w} events={cal ? events.get(w.monday) : undefined} cards={log.filter((c) => c.date >= w.monday && c.date <= w.sunday)} />
         ))}
       </ul>

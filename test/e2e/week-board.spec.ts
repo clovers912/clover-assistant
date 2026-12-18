@@ -89,4 +89,25 @@ test.describe('이번 주 보드', () => {
     await expect(full.locator('[data-testid="rec-week"][data-monday="2026-11-30"]').getByTestId('rec-left')).toContainText('견적 회신');
     await expect(full.locator('[data-testid="rec-week"][data-monday="2026-12-07"]').getByTestId('rec-cards')).toHaveCount(1);
   });
+
+  test('밭 — 달을 누르면 그 달 주별 기록 · 작물을 누르면 호랑이가 물 · 호랑이를 누르면 한마디', async () => {
+    await full.getByTestId('nav-record').click();
+    const farm = full.getByTestId('farm');
+    await expect(farm).toBeVisible();
+    // 11-30 주는 「12월 1주차」 → 12월 밭 하나(기본 = 이번 달)
+    await expect(full.getByTestId('farm-month')).toHaveCount(1);
+    await expect(full.getByTestId('farm-month')).toHaveAttribute('data-key', '2026-12');
+    await expect(full.getByTestId('farm-month').getByTestId('farm-month-pick')).toHaveAttribute('aria-pressed', 'true');
+    await expect(full.getByTestId('rec-month-title')).toHaveText('12월 주별 기록');
+    await expect(full.getByTestId('rec-week')).toHaveCount(2);
+    // 3D 호랑이(2026-12-18)가 그려졌다 — 못 그리면 예전 그림 호랑이로 바뀐다
+    await expect(full.getByTestId('farm-tiger-3d')).toHaveAttribute('data-ready', '1', { timeout: 15_000 });
+    const plant = full.getByTestId('farm-plant').first();
+    await plant.click();
+    await expect(full.getByTestId('farm-tiger')).toHaveAttribute('data-act', 'water', { timeout: 15_000 });
+    await expect(plant).toHaveClass(/is-watered/);
+    await full.getByTestId('farm-tiger').getByRole('button').click();
+    await expect(full.getByTestId('farm-tiger-talk')).not.toHaveText('');
+    await expect(full.getByTestId('farm-tiger')).toHaveAttribute('data-act', 'pet');
+  });
 });

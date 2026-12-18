@@ -60,6 +60,8 @@ export function mailFocusId(key: string): string {
 /** 풀스크린 「검색」·「변경」 화면을 열라는 표시(3a단계 §8-1) */
 export const FOCUS_SEARCH_VIEW = 'view:search';
 export const FOCUS_CHANGES_VIEW = 'view:changes';
+/** 사이드바 정원 「들판 ›」 → 풀스크린 「기록」(2026-12-16) */
+export const FOCUS_RECORD_VIEW = 'view:record';
 /** 문서 하나를 미리보기로 여는 표시의 머리 — 'view:doc:<p|t>:<encodeURIComponent(경로)>' */
 export const FOCUS_DOC_PREFIX = 'view:doc:';
 

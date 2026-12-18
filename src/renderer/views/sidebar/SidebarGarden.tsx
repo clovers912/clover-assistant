@@ -6,7 +6,8 @@ import { POT_MAX_PLANTS, potPlants } from '../../../shared/cloverPot';
 import { tarotCard, type TarotView } from '../../../shared/tarot';
 import { TarotArt } from './TarotArt';
 import { tigerLine, tigerMood } from '../../../shared/tigerTalk';
-import { weekOf, type WeeklyHistoryWeek, type WeeklyView } from '../../../shared/weekly';
+import { weekOf, type WeeklyView } from '../../../shared/weekly';
+import { FOCUS_RECORD_VIEW } from '../../../shared/ipc';
 import { CloverLeaves } from '../../components/CloverLeaves';
 import { IconChevronRight } from '../../components/Icons';
 import { useDashboardPiece } from '../../hooks/useDashboardPiece';
@@ -45,31 +46,6 @@ export function Pot({ done, total }: { done: number; total: number }): ReactElem
   );
 }
 
-function Field({ weeks }: { weeks: readonly WeeklyHistoryWeek[] }): ReactElement {
-  if (weeks.length === 0) return <p className="sb-field-empty">지난 주간 파일이 아직 없어요.</p>;
-  return (
-    <ul className="sb-field" data-testid="sb-field">
-      {[...weeks].reverse().map((w) => {
-        const plants = potPlants(w.done, w.total);
-        return (
-          <li key={w.id} className="sb-field-week" data-testid="sb-field-week" data-done={w.done} data-total={w.total}>
-            <span className="sb-field-label">{w.label}</span>
-            <span className="sb-field-plants">
-              {plants.slice(0, 5).map((n, i) => (
-                <CloverLeaves key={i} count={n} size={16} />
-              ))}
-              {plants.length > 5 && <span className="sb-field-more">+{plants.length - 5}</span>}
-              {plants.length === 0 && <span className="sb-field-none">·</span>}
-            </span>
-            <span className="sb-field-num">
-              {w.done}/{w.total}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 /** 오늘의 타로(2026-12-14 — 「사이드바 쪽에서 뽑자」): 뒤집힌 카드를 누르면 main 이 한 장 뽑고, 그날은 같은 카드 */
 export function Tarot({ onDraw, compact = false }: { onDraw?: () => void; compact?: boolean }): ReactElement | null {
@@ -199,9 +175,7 @@ function Tiger({
 export function SidebarGarden({ today, eventsToday }: { today: string; eventsToday: number | null }): ReactElement {
   const monday = weekOf(today).monday;
   const week = useDashboardPiece<WeeklyView>('weekly', (api) => api.getWeekly?.(monday), [monday]);
-  const history = useDashboardPiece<WeeklyHistoryWeek[]>('weekly', (api) => api.getWeeklyHistory?.(monday), [monday]);
   const [bump, setBump] = useState(0);
-  const [fieldOpen, setFieldOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000);
@@ -235,8 +209,8 @@ export function SidebarGarden({ today, eventsToday }: { today: string; eventsTod
           type="button"
           className="sb-garden-foot"
           data-testid="sb-field-toggle"
-          aria-expanded={fieldOpen}
-          onClick={() => setFieldOpen((o) => !o)}
+          title="들판 — 풀스크린 「기록」의 밭"
+          onClick={() => void window.radar.setMode('full', FOCUS_RECORD_VIEW)}
         >
           <span>
             이번 주 {done}잎{done > 0 && total > 0 && done >= total ? ' · 네잎!' : ''}
@@ -246,7 +220,6 @@ export function SidebarGarden({ today, eventsToday }: { today: string; eventsTod
             <IconChevronRight size={14} />
           </span>
         </button>
-        {fieldOpen && <Field weeks={history.value ?? []} />}
       </section>
     </div>
   );
@@ -256,15 +229,13 @@ export function SidebarGarden({ today, eventsToday }: { today: string; eventsTod
  * 풀스크린 왼쪽 메뉴 아래 빈자리(2026-12-14 — 「여기 화면 사이드바에도 그 요소가 들어가면 좋을 거 같아」): 화분 + 오늘의 타로.
  * 호랑이는 대시보드 인사 띠에 이미 있어 넣지 않는다. 같은 주간 파일 · 같은 오늘 카드(두 창이 함께 바뀐다)
  */
-export function NavGarden({ today }: { today: string }): ReactElement {
+export function NavGarden({ today, onField }: { today: string; onField?: () => void }): ReactElement {
   const monday = weekOf(today).monday;
   const week = useDashboardPiece<WeeklyView>('weekly', (api) => api.getWeekly?.(monday), [monday]);
   const view = week.value && week.value.week.monday === monday ? week.value : null;
   const total = view?.items.length ?? 0;
   const done = view?.items.filter((it) => it.done).length ?? 0;
-  // 들판(2026-12-15 — 「풀스크린에서 들판은 안 보이네?」): 사이드바와 같은 지난 8주 · 같은 접기 단추
-  const history = useDashboardPiece<WeeklyHistoryWeek[]>('weekly', (api) => api.getWeeklyHistory?.(monday), [monday]);
-  const [fieldOpen, setFieldOpen] = useState(false);
+  // 들판(2026-12-16): 누르면 「기록」의 밭으로
   return (
     <section className="nav-garden" data-testid="nav-garden" aria-label="클로버 화분 · 오늘의 카드">
       <Pot done={done} total={total} />
@@ -272,8 +243,9 @@ export function NavGarden({ today }: { today: string }): ReactElement {
         type="button"
         className="sb-garden-foot nav-garden-foot"
         data-testid="nav-field-toggle"
-        aria-expanded={fieldOpen}
-        onClick={() => setFieldOpen((o) => !o)}
+        title="들판 — 「기록」의 밭"
+        disabled={!onField}
+        onClick={onField}
       >
         <span>
           이번 주 {done}잎{done > 0 && total > 0 && done >= total ? ' · 네잎!' : ''}
@@ -283,7 +255,6 @@ export function NavGarden({ today }: { today: string }): ReactElement {
           <IconChevronRight size={14} />
         </span>
       </button>
-      {fieldOpen && <Field weeks={history.value ?? []} />}
       <Tarot compact />
     </section>
   );

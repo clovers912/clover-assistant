@@ -52,14 +52,6 @@ test.describe('사이드바 정원', () => {
     await expect.poll(() => fs.readFileSync(sandbox.file('_private/mgmt/주간/2026-12-2주.md'), 'utf8')).toContain('- [x] 원고 확정');
   });
 
-  test('들판 — 지난 주 완료 수', async () => {
-    await sidebar.getByTestId('sb-field-toggle').click();
-    const week = sidebar.getByTestId('sb-field-week');
-    await expect(week).toHaveCount(1);
-    await expect(week).toHaveAttribute('data-done', '3');
-    await expect(week).toHaveAttribute('data-total', '4');
-  });
-
   test('호랑이를 누르면 한마디(시각 없이)', async () => {
     await sidebar.getByTestId('sb-tiger').click();
     const talk = sidebar.getByTestId('sb-tiger-talk');
@@ -87,8 +79,23 @@ test.describe('사이드바 정원', () => {
     const garden = full.getByTestId('nav-garden');
     await expect(garden).toBeVisible();
     await expect(garden.getByTestId('clover-pot')).toBeVisible();
-    await garden.getByTestId('nav-field-toggle').click();
-    await expect(garden.getByTestId('sb-field-week')).toHaveCount(1);
     await expect(garden.getByTestId('sb-tarot')).toHaveAttribute('data-card', no!);
+    // 들판(2026-12-16) → 「기록」의 밭
+    await garden.getByTestId('nav-field-toggle').click();
+    await expect(full.getByTestId('nav-record')).toHaveAttribute('aria-current', 'page');
+    await expect(full.getByTestId('farm')).toBeVisible();
+  });
+
+  test('사이드바 「들판 ›」 → 풀스크린 기록의 밭 · 포기 수 = 할 일 수 · 끝낸 것은 열매', async () => {
+    const full = await windowByMode(app, 'full');
+    await full.evaluate(() => window.radar.setMode('sidebar'));
+    await expect(sidebar.getByTestId('sb-field-toggle')).toBeVisible();
+    await sidebar.getByTestId('sb-field-toggle').click();
+    await expect(full.getByTestId('record-page')).toBeVisible();
+    await expect(full.getByTestId('nav-record')).toHaveAttribute('aria-current', 'page');
+    // 지난주(11-30 「12월 1주차」) 3/4 — 열매 3 · 새싹 1
+    const row = full.locator('[data-testid="farm-row"][data-monday="2026-11-30"]');
+    await expect(row.getByTestId('farm-plant')).toHaveCount(4);
+    await expect(row.locator('[data-testid="farm-plant"][data-ripe="1"]')).toHaveCount(3);
   });
 });
