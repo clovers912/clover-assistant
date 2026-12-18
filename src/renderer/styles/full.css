@@ -1138,7 +1138,7 @@ button.link-row:hover .link-row-name {
   color: var(--text-2);
 }
 
-/* ── 팀 전체 화면: 머리 | 담당 칸 | 할 일 | 상세(VOC 화면과 같은 틀 .vv) ── */
+/* ── 팀 전체 화면: 머리 | 담당 칸 | 할 일 | 상세(칸 보드 틀 .vv — board.css) ── */
 .tv-head .vv-head-text {
   flex-direction: column;
   align-items: flex-start;
@@ -1975,18 +1975,6 @@ button.link-row:hover .link-row-name {
 
 .setup-fix {
   margin-top: 2px;
-}
-
-.vv-settings-body.vv-settings-body--inline {
-  max-height: none;
-  margin-right: 0;
-  padding-right: 0;
-  overflow: visible;
-}
-
-/* 칸 안(세로 .field)에서는 고르기 칸이 세로로 늘지 않게 */
-.vv-settings-body--inline .field > .vv-select {
-  flex: none;
 }
 
 .reply-settings-link {

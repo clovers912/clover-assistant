@@ -1,14 +1,13 @@
 // 설정 내보내기·가져오기(2.13단계 명세 §C-6b). electron 을 import 하지 않는 순수 모듈이다.
 //
-// - 내보내기: 사람이 정한 값(app-settings·mail-settings·voc-settings 에 저장된 것)만. 팀·내장 값은 넣지 않는다.
-//   빼는 것: secrets.bin 전부 · voc-session.bin · voc-settings 의 loginId·myId·jarPath · wikiRoot·wikiNone·teamSync.local · setupSeen.
+// - 내보내기: 사람이 정한 값(app-settings·mail-settings 에 저장된 것)만. 팀·내장 값은 넣지 않는다.
+//   빼는 것: secrets.bin 전부 · wikiRoot·wikiNone·teamSync.local · setupSeen.
 //   쓰기 전에 알려진 비밀이 글에 들어 있으면 쓰지 않는다(이중 방어 — 부르는 쪽이 containsSecret).
-// - 가져오기: kind·version 확인 → 칸마다 기존 검사(parseAppSettings 필드 규칙·validateMailSettings·validateVocSettings)로 거른다.
+// - 가져오기: kind·version 확인 → 칸마다 기존 검사(parseAppSettings 필드 규칙·validateMailSettings)로 거른다.
 //   환경 변수로 잠긴 필드는 건너뛰고 알린다. 비밀 키 이름(pass·password·key·apiKey·token·secret)이 든 필드는 버린다.
-import type { MailSettings, VocSettings } from '../../shared/types';
+import type { MailSettings } from '../../shared/types';
 import { parseAppSettings, type AppSettings } from '../appSettings';
 import { validateMailSettings } from '../mail/stores';
-import { validateVocSettings } from '../voc/settings';
 
 export const SETTINGS_EXPORT_KIND = 'wiki-radar-settings';
 export const SETTINGS_EXPORT_VERSION = 1;
@@ -25,7 +24,6 @@ export const IMPORT_SECTIONS: Readonly<Record<string, string>> = {
   ai: 'AI',
   update: '업데이트 서버',
   mail: '보내는 사람·서명',
-  voc: 'VOC',
 };
 
 const APP_KEYS = ['teamSync', 'me', 'notify', 'shell', 'mailIn', 'mailOut', 'ai', 'update'] as const;
@@ -39,14 +37,12 @@ export interface SettingsExport {
   appVersion: string;
   app: Record<string, unknown>;
   mail?: MailSettings;
-  voc?: Record<string, unknown>;
 }
 
 /** 내보낼 내용(비밀·로그인·PC 경로 없음) */
 export function buildSettingsExport(input: {
   app: AppSettings;
   mail: MailSettings | null;
-  voc: VocSettings | null;
   appVersion: string;
   exportedAt: string;
 }): SettingsExport {
@@ -62,10 +58,6 @@ export function buildSettingsExport(input: {
   if (a.update) app.update = a.update;
   const out: SettingsExport = { kind: SETTINGS_EXPORT_KIND, version: SETTINGS_EXPORT_VERSION, exportedAt: input.exportedAt, appVersion: input.appVersion, app };
   if (input.mail) out.mail = { fromName: input.mail.fromName, signature: input.mail.signature, bccSelf: input.mail.bccSelf };
-  if (input.voc) {
-    const v = input.voc;
-    out.voc = { memberIds: [...v.memberIds], systems: [...v.systems], showAllUnassigned: v.showAllUnassigned, pollMinutes: v.pollMinutes, ...(v.apiUrl ? { apiUrl: v.apiUrl } : {}) };
-  }
   return out;
 }
 
@@ -104,8 +96,6 @@ export function countChanges(a: unknown, b: unknown): number {
 export interface ParsedImport {
   app: Partial<Pick<AppSettings, AppKey>>;
   mail?: MailSettings;
-  /** 검사한 VOC 설정(로그인·PC 값 없음 — 적용할 때 지금 값과 합친다) */
-  voc?: Pick<VocSettings, 'memberIds' | 'systems' | 'showAllUnassigned' | 'pollMinutes' | 'apiUrl'>;
   /** 칸별로 버린 필드(비밀 키·검사 실패) */
   skipped: Record<string, string[]>;
 }
@@ -157,31 +147,6 @@ export function parseSettingsImport(text: string): ParsedImport {
       dropped.push(`mail (${err instanceof Error ? err.message : String(err)})`);
     }
     if (dropped.length) skipped.mail = dropped;
-  }
-  if (r.voc !== undefined) {
-    const dropped: string[] = [];
-    const v = stripSecretKeys('voc', r.voc, dropped) as Record<string, unknown> | null;
-    if (v && typeof v === 'object') {
-      for (const k of ['loginId', 'myId', 'jarPath']) {
-        if (k in v) {
-          dropped.push(`voc.${k}`);
-          delete v[k];
-        }
-      }
-      try {
-        const checked = validateVocSettings(v);
-        out.voc = {
-          memberIds: checked.memberIds,
-          systems: checked.systems,
-          showAllUnassigned: checked.showAllUnassigned,
-          pollMinutes: checked.pollMinutes,
-          ...(checked.apiUrl ? { apiUrl: checked.apiUrl } : {}),
-        };
-      } catch (err) {
-        dropped.push(`voc (${err instanceof Error ? err.message : String(err)})`);
-      }
-    }
-    if (dropped.length) skipped.voc = dropped;
   }
   return out;
 }

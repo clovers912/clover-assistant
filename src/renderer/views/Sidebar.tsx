@@ -1,11 +1,10 @@
 // 사이드바 모드(폭 320, 화면 오른쪽 고정). 흘깃 보는 용도라 한 줄 제목만 보여 준다.
-// 머리는 끌어 옮기는 영역이고, 목록 영역만 스크롤한다. 맨 아래 상태 줄(시안 Main)은 "VOC 미배정 N"(2.6단계)·"변경 N"(3a단계)·"반영 N"을 둔다
-// (판단은 만들 때). Ctrl+K 는 풀스크린 검색을 연다(3a단계 §8-5). VOC 는 팀 합계만 — 담당자별 내역은 늘 떠 있는 창에 보이지 않는다(2.6단계 명세 §3-2).
+// 머리는 끌어 옮기는 영역이고, 목록 영역만 스크롤한다. 맨 아래 상태 줄(시안 Main)은 "변경 N"(3a단계)·"반영 N"을 둔다
+// (판단은 만들 때). Ctrl+K 는 풀스크린 검색을 연다(3a단계 §8-5).
 // 상태 줄 위에 메일 블록(2.10단계 §9): 회신 필요·미확인 수 + 최대 3줄(제목까지만 — 본문·주소는 보이지 않는다).
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { CloverMark } from './full/calendar/CloverMark';
-import { FEATURES } from '../../shared/edition';
-import type { Bucket, Snapshot, Task, VocBoard } from '../../shared/types';
+import type { Bucket, Snapshot, Task } from '../../shared/types';
 import {
   FOCUS_CALENDAR_VIEW,
   FOCUS_CHANGES_VIEW,
@@ -15,8 +14,6 @@ import {
   FOCUS_QUEUE_VIEW,
   FOCUS_SEARCH_VIEW,
   FOCUS_SETUP_VIEW,
-  FOCUS_VOC_LOGIN,
-  FOCUS_VOC_VIEW,
   docFocusId,
   mailFocusId,
 } from '../api';
@@ -34,7 +31,6 @@ import {
   IconScale,
   IconSettings,
   IconUpload,
-  IconVoc,
 } from '../components/Icons';
 import { EmptyState, ErrorState, LoadingState, NoticeBar, PartialNote } from '../components/StateMessage';
 import { BucketHeading, TaskRow } from '../components/TaskRow';
@@ -52,7 +48,6 @@ import { useNotice } from '../hooks/useNotice';
 import { useQueue } from '../hooks/useQueue';
 import { useSetup } from '../hooks/useSetup';
 import { useTeamSync } from '../hooks/useTeamSync';
-import { useVocBoard } from '../hooks/useVocBoard';
 import { useWikiSummary } from '../hooks/useWikiDocs';
 import { cls } from '../lib/cls';
 import { formatLongDate, localYmd } from '../lib/date';
@@ -61,7 +56,6 @@ import { sidebarMailInfo } from '../lib/mailbox';
 import { wikiMissing } from '../lib/setup';
 import { teamSyncBadge } from '../lib/teamSync';
 import { SIDEBAR_BUCKET_LIMIT, STALE_HINT, groupByBucket } from '../lib/tasks';
-import { needsVocLogin, sidebarVocInfo } from '../lib/voc';
 import { isQuickSearchKey, navWikiInfo, type NavWikiInfo } from '../lib/wiki';
 import { ContextPanel } from './ContextPanel';
 
@@ -169,30 +163,6 @@ function SidebarBody({ snapshot, onOpen }: { snapshot: Snapshot; onOpen: (taskId
   );
 }
 
-/** 상태 줄의 VOC 칸: 'VOC 미배정 N'(0이면 흐리게) + SLA 초과가 있으면 '· 초과 M'(코랄), 로그인이 필요하면 'VOC 로그인 필요' */
-function VocStatusItem({ board, today, onVoc }: { board: VocBoard | null; today: string; onVoc: () => void }): ReactElement {
-  const info = sidebarVocInfo(board, today);
-  return (
-    <button
-      type="button"
-      className={cls('sb-status-item', 'sb-status-item--voc', info.dim && 'is-zero', info.attention && 'is-attention')}
-      data-testid="sidebar-voc"
-      data-count={info.count}
-      data-state={info.state}
-      aria-description={info.description}
-      title={info.title}
-      onClick={onVoc}
-    >
-      <IconVoc size={16} />
-      <span className="sb-status-text">
-        <span>{info.label}</span>
-        {info.showCount && <span className="sb-status-count">{info.count}</span>}
-        {info.showCount && info.exceeded > 0 && <span className="sb-status-extra">· 초과 {info.exceeded}</span>}
-      </span>
-    </button>
-  );
-}
-
 /** 메일 블록(2.10단계 §9). 쓸 수 없으면(위키 없음·raw/mail 없음·색인 전) 숨긴다 — 이유는 내비·메일함에서 */
 function MailBlock({
   summary,
@@ -256,7 +226,6 @@ function MailBlock({
 function StatusLine({
   queueCount,
   onQueue,
-  voc,
   team,
   changes,
   pending,
@@ -268,16 +237,13 @@ function StatusLine({
   pending?: { count: number; onOpen: () => void };
   /** 반영 대기 항목(포크: 위키 메뉴를 숨기면 false) */
   showQueue?: boolean;
-  /** VOC 칸(앱 연결에 VOC 기능이 없으면 없음) */
-  voc?: { board: VocBoard | null; today: string; onVoc: () => void };
   /** 팀 위키 동기화 칸(꺼져 있으면 없음 — 2.8단계) */
   team?: { label: string; attention: boolean; onOpen: () => void };
   /** 위키 「변경 N」 칸(3a단계 §10-1 — 두 출처 모두 쓸 수 없거나 옛 앱 연결이면 없음). 문서 제목은 보이지 않는다(수만) */
   changes?: { info: NavWikiInfo; onOpen: () => void };
 }): ReactElement {
   return (
-    <nav className={cls('sb-status', voc && 'sb-status--voc', changes && 'sb-status--changes')} aria-label="다른 알림">
-      {voc && <VocStatusItem board={voc.board} today={voc.today} onVoc={voc.onVoc} />}
+    <nav className={cls('sb-status', changes && 'sb-status--changes')} aria-label="다른 알림">
       {team && (
         <button
           type="button"
@@ -369,7 +335,6 @@ function UrgentBand({ band, onOpen }: { band: { count: number; text: string } | 
 export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
   const { notice, run } = useNotice();
   const queue = useQueue();
-  const voc = useVocBoard();
   const setup = useSetup();
   const teamSync = useTeamSync();
   const teamBadge = teamSyncBadge(teamSync.status);
@@ -405,11 +370,6 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
   };
   const openMail = (key?: string): void => {
     void run((api) => api.setMode('full', key ? mailFocusId(key) : FOCUS_MAIL_VIEW), '메일함을 열지 못했습니다.');
-  };
-  // 'VOC 로그인 필요'면 VOC 화면과 함께 로그인 창을 바로 연다(명세 §13)
-  const openVoc = (): void => {
-    const focus = needsVocLogin(voc.board) ? FOCUS_VOC_LOGIN : FOCUS_VOC_VIEW;
-    void run((api) => api.setMode('full', focus), 'VOC 화면을 열지 못했습니다.');
   };
   const openChanges = (): void => {
     void run((api) => api.setMode('full', FOCUS_CHANGES_VIEW), '변경 화면을 열지 못했습니다.');
@@ -474,7 +434,7 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
         (wikiMissing(setup.status) ? (
           <div className="sb-list scroll" data-testid="wiki-missing">
             <EmptyState title="위키 폴더가 없습니다.">
-              할 일은 개인 위키에서 읽습니다. {FEATURES.voc ? '위키가 없으면 아래 VOC만 씁니다.' : '설정에서 위키 폴더를 고르세요.'}
+              할 일은 개인 위키에서 읽습니다. 설정에서 위키 폴더를 고르세요.
             </EmptyState>
             <button type="button" className="line-link" data-testid="sidebar-setup" onClick={openSetup}>
               <IconSettings size={16} />
@@ -497,7 +457,6 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
       <StatusLine
         queueCount={queue.items.length}
         onQueue={openQueue}
-        voc={voc.supported && !SIDEBAR_GARDEN_ENABLED ? { board: voc.board, today, onVoc: openVoc } : undefined}
         team={teamBadge ? { ...teamBadge, onOpen: openSetup } : undefined}
         showQueue={WIKI_MENU_ENABLED}
         changes={wikiInfo && !wikiInfo.unavailable && WIKI_MENU_ENABLED ? { info: wikiInfo, onOpen: openChanges } : undefined}

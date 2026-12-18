@@ -24,7 +24,9 @@ import {
   parseShellSettings,
   sameNotifySettings,
 } from '../../src/shared/notify';
-import { HOLIDAYS, at, board, harness, ticket } from './notifyFixtures';
+import { HOLIDAYS, at, dueSnap, harness, skipMorning, snapshot, task } from './notifyFixtures';
+
+const TODAY = '2026-09-23';
 
 const cal = new BusinessCalendar(HOLIDAYS);
 const WORK = { workStart: '08:00', workEnd: '19:00' };
@@ -43,27 +45,24 @@ describe('업무 시간(§6-2)', () => {
 });
 
 describe('단계 순위·가족(§6-1)', () => {
-  it('기억한 순위보다 높을 때만 — 임박 → 초과는 다시, 초과 → 임박은 아님', () => {
-    const fam = { 'voc:1:sla': { rank: 1, at: '2026-09-23T00:00:00.000Z' } };
-    expect(isWorse(fam, { family: 'voc:1:sla', rank: 2 })).toBe(true);
-    expect(isWorse(fam, { family: 'voc:1:sla', rank: 1 })).toBe(false);
-    expect(isWorse({ 'voc:1:sla': { rank: 2, at: '' } }, { family: 'voc:1:sla', rank: 1 })).toBe(false);
-    expect(isWorse({}, { family: 'voc:2:sla', rank: 1 })).toBe(true);
+  it('기억한 순위보다 높을 때만 — 낮은 단계 → 높은 단계는 다시, 높은 단계 → 낮은 단계는 아님', () => {
+    const fam = { 'k:1': { rank: 1, at: '2026-09-23T00:00:00.000Z' } };
+    expect(isWorse(fam, { family: 'k:1', rank: 2 })).toBe(true);
+    expect(isWorse(fam, { family: 'k:1', rank: 1 })).toBe(false);
+    expect(isWorse({ 'k:1': { rank: 2, at: '' } }, { family: 'k:1', rank: 1 })).toBe(false);
+    expect(isWorse({}, { family: 'k:2', rank: 1 })).toBe(true);
   });
 
-  it('사라진 가족은 그 종류만 지운다. 오늘 마감 가족은 같은 날이면 둔다', () => {
+  it('사라진 가족은 그 종류만 지운다(모르는 종류의 옛 기록은 둔다). 오늘 마감 가족은 같은 날이면 둔다', () => {
     const today = '2026-09-23';
     const fam: Record<string, { rank: number; at: string }> = {
-      'voc:1:sla': { rank: 1, at: at('2026-09-23T09:00').toISOString() },
-      'voc:2:sla': { rank: 2, at: at('2026-09-23T09:00').toISOString() },
-      'voc:3:assign': { rank: 1, at: at('2026-09-23T09:00').toISOString() },
+      'old:1:x': { rank: 1, at: at('2026-09-23T09:00').toISOString() },
       'task:c:aaa:due': { rank: 1, at: at('2026-09-23T14:00').toISOString() },
       'task:c:bbb:due': { rank: 1, at: at('2026-09-22T14:00').toISOString() },
     };
-    dropVanished(fam, new Set(['vocSla']), new Set(['voc:2:sla']), today);
-    expect(Object.keys(fam).sort()).toEqual(['task:c:aaa:due', 'task:c:bbb:due', 'voc:2:sla', 'voc:3:assign']);
+    expect(familyKind('old:1:x')).toBeNull();
     dropVanished(fam, new Set(['due']), new Set(), today);
-    expect(Object.keys(fam).sort()).toEqual(['task:c:aaa:due', 'voc:2:sla', 'voc:3:assign']);
+    expect(Object.keys(fam).sort()).toEqual(['old:1:x', 'task:c:aaa:due']);
   });
 
   it('오늘 마감 가족 키에는 날짜가 붙고, 다른 날의 가족은 입력에 보여도(시각이 오늘이어도) 지운다', () => {
@@ -77,112 +76,75 @@ describe('단계 순위·가족(§6-1)', () => {
     expect(Object.keys(fam)).toEqual(['task:c:aaa:due:2026-09-29']);
     expect(dueFamily('c:aaa', today)).toBe('task:c:aaa:due:2026-09-29');
   });
-
-  it('서비스: 임박 → 초과는 다시 알리고, 초과 → 임박은 아님. 정상으로 돌아가면 가족을 지워 다시 나빠질 때 또 알린다', () => {
-    const h = harness('2026-09-23T09:00');
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'warning' })] }));
-    expect(h.toasts.map((t) => t.keys)).toEqual([['voc:1004:sla-warning']]);
-    expect(h.toasts[0].title).toBe('VOC SLA 임박');
-
-    h.now = at('2026-09-23T09:10');
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' })] }));
-    expect(h.toasts.map((t) => t.keys[0])).toEqual(['voc:1004:sla-warning', 'voc:1004:sla-exceeded']);
-
-    h.now = at('2026-09-23T09:20');
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'warning' })] }));
-    expect(h.toasts).toHaveLength(2);
-
-    h.now = at('2026-09-23T09:30');
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'normal' })] }));
-    expect(h.saved?.families['voc:1004:sla']).toBeUndefined();
-    h.now = at('2026-09-23T09:40');
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'warning' })] }));
-    expect(h.toasts).toHaveLength(3);
-  });
-
-  it('받지 못한 보드(stale)로는 가족을 지우지 않고 신호도 내지 않는다', () => {
-    const h = harness('2026-09-23T09:00');
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' })] }));
-    h.now = at('2026-09-23T09:10');
-    h.service.setBoard(board({ mine: [] }, { state: 'stale' }));
-    expect(h.saved?.families['voc:1004:sla']).toEqual({ rank: 2, at: expect.any(String) });
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' })] }));
-    expect(h.toasts).toHaveLength(1);
-  });
 });
 
 describe('묶음·한도·초점(§6-2·§6-3)', () => {
+  /** 오후 4시(오늘 마감 알림 시각), 아침 요약은 이미 보낸 날 */
+  const afternoon = (start = '2026-09-23T16:00', opts: Parameters<typeof harness>[1] = {}) => {
+    const h = harness(start, opts);
+    skipMorning(h, TODAY);
+    return h;
+  };
+  const key = (id: string) => `task:${id}:due-today`;
+
   it('같은 판정에서 생긴 긴급 신호는 Windows 알림 한 장', () => {
-    const h = harness('2026-09-23T09:00');
-    h.service.setBoard(
-      board({ unassigned: [ticket(1001, { slaStatus: 'warning' })], mine: [ticket(1004, { slaStatus: 'exceeded' })] }),
-    );
+    const h = afternoon();
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a', 'c:b']));
     expect(h.toasts).toHaveLength(1);
-    expect(h.toasts[0].keys.sort()).toEqual(['voc:1001:sla-warning', 'voc:1004:sla-exceeded']);
+    expect(h.toasts[0].keys.sort()).toEqual([key('c:a'), key('c:b')]);
     expect(h.toasts[0].target).toBe('view:inbox');
     expect(h.lastInbox().items).toHaveLength(2);
     expect(h.lastInbox().todayToasts).toBe(1);
   });
 
   it('마지막 알림 뒤 5분 안의 새 신호는 보류했다가 +5분 판정에 한 장으로', () => {
-    const h = harness('2026-09-23T09:00');
-    h.service.setBoard(board({ unassigned: [ticket(1004, { slaStatus: 'warning' })] }));
+    const h = afternoon();
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a']));
     expect(h.toasts).toHaveLength(1);
-    h.now = at('2026-09-23T09:02');
-    h.service.setBoard(board({ unassigned: [ticket(1004, { slaStatus: 'warning' }), ticket(1005, { slaStatus: 'exceeded' })] }));
-    h.now = at('2026-09-23T09:03');
-    h.service.setBoard(
-      board({ unassigned: [ticket(1004, { slaStatus: 'warning' }), ticket(1005, { slaStatus: 'exceeded' }), ticket(1006, { slaStatus: 'warning' })] }),
-    );
+    h.now = at('2026-09-23T16:02');
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a', 'c:b']));
+    h.now = at('2026-09-23T16:03');
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a', 'c:b', 'c:c']));
     expect(h.toasts).toHaveLength(1);
     expect(h.saved?.pending?.itemIds).toHaveLength(2);
-    h.tickAt('2026-09-23T09:04');
+    h.tickAt('2026-09-23T16:04');
     expect(h.toasts).toHaveLength(1);
-    h.tickAt('2026-09-23T09:05');
+    h.tickAt('2026-09-23T16:05');
     expect(h.toasts).toHaveLength(2);
-    expect(h.toasts[1].keys.sort()).toEqual(['voc:1005:sla-exceeded', 'voc:1006:sla-warning']);
+    expect(h.toasts[1].keys.sort()).toEqual([key('c:b'), key('c:c')]);
     expect(h.saved?.pending).toBeNull();
     // 5분이 지난 뒤의 새 신호는 바로
-    h.now = at('2026-09-23T09:11');
-    h.service.setBoard(
-      board({
-        unassigned: [
-          ticket(1004, { slaStatus: 'warning' }),
-          ticket(1005, { slaStatus: 'exceeded' }),
-          ticket(1006, { slaStatus: 'warning' }),
-          ticket(1007, { slaStatus: 'warning' }),
-        ],
-      }),
-    );
+    h.now = at('2026-09-23T16:11');
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a', 'c:b', 'c:c', 'c:d']));
     expect(h.toasts).toHaveLength(3);
   });
 
   it('보류 중에 그 종류를 알림함만·끔으로 바꾸면 +5분 판정에 Windows 알림을 내지 않는다(보내는 때 종류 설정을 다시 봄)', () => {
     for (const mode of ['inbox', 'off'] as const) {
-      const h = harness('2026-09-23T09:00');
-      h.service.setBoard(board({ unassigned: [ticket(1004, { slaStatus: 'warning' })] }));
+      const h = afternoon();
+      h.service.setSnapshot(dueSnap(TODAY, ['c:a']));
       expect(h.toasts).toHaveLength(1);
-      h.now = at('2026-09-23T09:02');
-      h.service.setBoard(board({ unassigned: [ticket(1004, { slaStatus: 'warning' }), ticket(1005, { slaStatus: 'exceeded' })] }));
+      h.now = at('2026-09-23T16:02');
+      h.service.setSnapshot(dueSnap(TODAY, ['c:a', 'c:b']));
       expect(h.saved?.pending?.itemIds).toHaveLength(1);
-      h.settings = { ...h.settings, kinds: { ...h.settings.kinds, vocSla: mode } };
-      h.now = at('2026-09-23T09:03');
+      h.settings = { ...h.settings, kinds: { ...h.settings.kinds, due: mode } };
+      h.now = at('2026-09-23T16:03');
       h.service.refresh();
-      h.tickAt('2026-09-23T09:05');
-      h.tickAt('2026-09-23T09:10');
+      h.tickAt('2026-09-23T16:05');
+      h.tickAt('2026-09-23T16:10');
       expect(h.toasts, mode).toHaveLength(1);
       expect(h.saved?.pending ?? null).toBeNull();
       // 항목은 알림함에 남는다
-      expect(h.lastInbox().items.some((i) => i.key === 'voc:1005:sla-exceeded')).toBe(true);
+      expect(h.lastInbox().items.some((i) => i.key === key('c:b'))).toBe(true);
     }
   });
 
   it('알림 기록을 읽지 못하면(잠김) 판정·저장을 건너뛰고, 읽히면 그 기록으로 이어 간다(빈 상태로 덮어쓰지 않음)', () => {
-    const h = harness('2026-09-23T09:00');
-    h.service.setBoard(board({ unassigned: [ticket(1004, { slaStatus: 'warning' })] }));
+    const h = afternoon();
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a']));
     expect(h.toasts).toHaveLength(1);
     const saved = h.saved;
-    const h2 = harness('2026-09-23T10:00');
+    const h2 = harness('2026-09-23T16:30');
     h2.saved = saved;
     let locked = true;
     const realLoad = (h2.service as unknown as { opts: { store: { load: (now: Date) => unknown } } }).opts.store.load;
@@ -190,24 +152,26 @@ describe('묶음·한도·초점(§6-2·§6-3)', () => {
       if (locked) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
       return realLoad(now);
     };
-    h2.service.setBoard(board({ unassigned: [ticket(1004, { slaStatus: 'warning' })] }));
+    h2.service.setSnapshot(dueSnap(TODAY, ['c:a']));
     expect(h2.saves).toBe(0);
     expect(h2.toasts).toHaveLength(0);
     expect(h2.lastInbox().items).toEqual([]);
     locked = false;
-    h2.tickAt('2026-09-23T10:01');
-    // 기록의 가족이 살아 있어 같은 SLA 임박을 다시 알리지 않는다
+    h2.tickAt('2026-09-23T16:31');
+    // 기록의 가족이 살아 있어 같은 오늘 마감을 다시 알리지 않는다
     expect(h2.toasts).toHaveLength(0);
-    expect(h2.lastInbox().items.some((i) => i.key === 'voc:1004:sla-warning')).toBe(true);
+    expect(h2.lastInbox().items.some((i) => i.key === key('c:a'))).toBe(true);
   });
 
   it('하루 한도 10 — 열한째부터는 알림함에만, 머리 수는 10/10', () => {
-    const h = harness('2026-09-23T09:00');
-    const tickets = [];
+    const h = afternoon();
+    const ids: string[] = [];
+    // 6분 간격(묶음 창 5분 밖)으로 하나씩
     for (let i = 0; i < 12; i++) {
-      tickets.push(ticket(2000 + i, { slaStatus: 'warning' }));
-      h.now = at(`2026-09-23T${String(9 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
-      h.service.setBoard(board({ unassigned: [...tickets] }));
+      ids.push(`c:x${i}`);
+      const m = i * 6;
+      h.now = at(`2026-09-23T${String(16 + Math.floor(m / 60))}:${String(m % 60).padStart(2, '0')}`);
+      h.service.setSnapshot(dueSnap(TODAY, ids));
     }
     expect(h.toasts).toHaveLength(10);
     const inbox = h.lastInbox();
@@ -218,49 +182,51 @@ describe('묶음·한도·초점(§6-2·§6-3)', () => {
   });
 
   it('풀스크린에 초점이 있으면 알림함만', () => {
-    const h = harness('2026-09-23T09:00');
+    const h = afternoon();
     h.focused = true;
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' })] }));
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a']));
     expect(h.toasts).toHaveLength(0);
     expect(h.lastInbox().unread).toBe(1);
     expect(h.lastInbox().unreadUrgent).toBe(1);
   });
 
   it('Windows 알림을 못 쓰면(unsupported) 알림함에만', () => {
-    const h = harness('2026-09-23T09:00', { toastMode: 'unsupported' });
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' })] }));
+    const h = afternoon('2026-09-23T16:00', { toastMode: 'unsupported' });
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a']));
     expect(h.toasts).toHaveLength(0);
     expect(h.lastInbox().items).toHaveLength(1);
     expect(h.lastInbox().toastMode).toBe('unsupported');
   });
 
   it('종류 inbox 는 알림함만, off 는 아무 데도 — 그래도 가족은 기록해 다시 켜도 옛 신호를 쏟지 않는다', () => {
-    const h = harness('2026-09-23T09:00');
-    h.settings = { ...h.settings, kinds: { ...h.settings.kinds, vocSla: 'inbox', vocAssign: 'off' } };
-    h.service.setBoard(board({ mine: [] }));
-    h.now = at('2026-09-23T09:01');
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' }), ticket(1005)] }));
+    const h = afternoon();
+    h.settings = { ...h.settings, kinds: { ...h.settings.kinds, due: 'inbox' } };
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a']));
     expect(h.toasts).toHaveLength(0);
-    expect(h.lastInbox().items.map((i) => i.key)).toEqual(['voc:1004:sla-exceeded']);
-    expect(h.saved?.families['voc:1005:assign']).toEqual({ rank: 1, at: expect.any(String) });
-    h.settings = { ...h.settings, kinds: { ...h.settings.kinds, vocSla: 'toast', vocAssign: 'toast' } };
-    h.tickAt('2026-09-23T09:30');
+    expect(h.lastInbox().items.map((i) => i.key)).toEqual([key('c:a')]);
+    h.settings = { ...h.settings, kinds: { ...h.settings.kinds, due: 'off' } };
+    h.now = at('2026-09-23T16:01');
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a', 'c:b']));
+    expect(h.lastInbox().items).toHaveLength(1);
+    expect(h.saved?.families['task:c:b:due:2026-09-23']).toEqual({ rank: 1, at: expect.any(String) });
+    h.settings = { ...h.settings, kinds: { ...h.settings.kinds, due: 'toast' } };
+    h.tickAt('2026-09-23T16:30');
     expect(h.toasts).toHaveLength(0);
     expect(h.lastInbox().items).toHaveLength(1);
   });
 
   it('내용 숨김이면 Windows 알림 내용은 건수만(알림함 항목은 그대로)', () => {
-    const h = harness('2026-09-23T09:00');
+    const h = afternoon();
     h.settings = { ...h.settings, hideContent: true };
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded', title: '고객사 비밀 제목' })] }));
-    expect(h.toasts[0]).toMatchObject({ title: 'VOC SLA 초과', body: '1건' });
-    expect(h.lastInbox().items[0].body).toBe('VOC-2026-1004 · 고객사 비밀 제목');
+    h.service.setSnapshot(snapshot(TODAY, [task({ id: 'c:a', due: TODAY, title: '고객사 비밀 제목' })]));
+    expect(h.toasts[0]).toMatchObject({ title: '오늘 마감', body: '1건' });
+    expect(h.lastInbox().items[0].body).toBe('고객사 비밀 제목');
     expect(h.lastInbox().hideContent).toBe(true);
   });
 
   it('업무 시간 밖은 보류(deferred) — Windows 알림 없음, 나중에 따로 보내지도 않는다', () => {
     const h = harness('2026-09-23T20:00');
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' })] }));
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a']));
     expect(h.toasts).toHaveLength(0);
     expect(h.lastInbox().items[0]).toMatchObject({ deferred: true, toastAt: null });
     h.tickAt('2026-09-24T10:00');
@@ -268,8 +234,8 @@ describe('묶음·한도·초점(§6-2·§6-3)', () => {
   });
 
   it('읽음: 열기는 그 항목만, 모두 읽음은 전부 · 알림함 이벤트를 보낸다', () => {
-    const h = harness('2026-09-23T09:00');
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' }), ticket(1005, { slaStatus: 'warning' })] }));
+    const h = afternoon();
+    h.service.setSnapshot(dueSnap(TODAY, ['c:a', 'c:b']));
     const [a] = h.lastInbox().items;
     const sent = h.inboxes.length;
     expect(h.service.open(a.id)).toBe(a.target);
@@ -281,51 +247,32 @@ describe('묶음·한도·초점(§6-2·§6-3)', () => {
 });
 
 describe('문구(§6-3)', () => {
-  const sig = (kind: 'due' | 'vocSla' | 'vocAssign', label: string, title: string, body: string) =>
-    ({ kind, label, title, body }) as Parameters<typeof bundleText>[0][number];
+  const sig = (label: string, title: string, body: string) =>
+    ({ kind: 'due', label, title, body }) as Parameters<typeof bundleText>[0][number];
 
-  it('한 건 · 같은 종류 여러 건 · 섞인 것 · 내용 숨김', () => {
-    expect(bundleText([sig('vocSla', 'SLA 초과', 'VOC SLA 초과', 'VOC-2026-0104 · 제목')], false)).toEqual({
-      title: 'VOC SLA 초과',
-      body: 'VOC-2026-0104 · 제목',
+  it('한 건 · 여러 건 · 내용 숨김', () => {
+    expect(bundleText([sig('오늘 마감', '오늘 마감', '보고서 제출')], false)).toEqual({ title: '오늘 마감', body: '보고서 제출' });
+    expect(bundleText([sig('오늘 마감', '오늘 마감', '가'), sig('오늘 마감', '오늘 마감', '나'), sig('오늘 마감', '오늘 마감', '다')], false)).toEqual({
+      title: '오늘 마감 할 일 3건',
+      body: '가, 나 외 1건',
     });
-    expect(bundleText([sig('due', '오늘 마감', '오늘 마감', '보고서 제출')], false)).toEqual({ title: '오늘 마감', body: '보고서 제출' });
-    expect(
-      bundleText(
-        [sig('due', '오늘 마감', '오늘 마감', '가'), sig('due', '오늘 마감', '오늘 마감', '나'), sig('due', '오늘 마감', '오늘 마감', '다')],
-        false,
-      ),
-    ).toEqual({ title: '오늘 마감 할 일 3건', body: '가, 나 외 1건' });
-    expect(
-      bundleText([sig('vocAssign', '새 배정', 'VOC 새 배정', 'VOC-1 · a'), sig('vocAssign', '새 배정', 'VOC 새 배정', 'VOC-2 · b')], false),
-    ).toEqual({ title: 'VOC 새 배정 2건', body: 'VOC-1, VOC-2' });
-    expect(
-      bundleText(
-        [
-          sig('vocSla', 'SLA 초과', 'VOC SLA 초과', 'VOC-1 · a'),
-          sig('vocSla', 'SLA 임박', 'VOC SLA 임박', 'VOC-2 · b'),
-          sig('due', '오늘 마감', '오늘 마감', '가'),
-          sig('due', '오늘 마감', '오늘 마감', '나'),
-        ],
-        false,
-      ),
-    ).toEqual({ title: '긴급 4건', body: 'SLA 초과 1 · SLA 임박 1 · 오늘 마감 2' });
-    expect(bundleText([sig('due', '오늘 마감', '오늘 마감', '가'), sig('due', '오늘 마감', '오늘 마감', '나')], true).body).toBe('2건');
+    expect(bundleText([sig('오늘 마감', '오늘 마감', '가'), sig('오늘 마감', '오늘 마감', '나')], true).body).toBe('2건');
+    expect(bundleText([], false)).toEqual({ title: '', body: '' });
   });
 
   it('아침 요약: 0 은 빼고, 모두 0 이면 조용히(급한 것 없음)', () => {
-    expect(morningText({ dueToday: 3, overdue: 2, slaWarning: 1, slaExceeded: 2, deferred: 3 }, false)).toEqual({
+    expect(morningText({ dueToday: 3, overdue: 2, deferred: 3 }, false)).toEqual({
       title: '오늘 요약',
-      body: '오늘 마감 3 · 지남 2 · SLA 임박 1 · 초과 2 · 보류 3',
+      body: '오늘 마감 3 · 지남 2 · 보류 3',
       quiet: false,
     });
-    expect(morningText({ dueToday: 0, overdue: 2, slaWarning: 0, slaExceeded: 0, deferred: 0 }, false).body).toBe('지남 2');
-    expect(morningText({ dueToday: 0, overdue: 0, slaWarning: 0, slaExceeded: 0, deferred: 0 }, false)).toEqual({
+    expect(morningText({ dueToday: 0, overdue: 2, deferred: 0 }, false).body).toBe('지남 2');
+    expect(morningText({ dueToday: 0, overdue: 0, deferred: 0 }, false)).toEqual({
       title: '오늘 요약 — 급한 것 없음',
       body: '',
       quiet: true,
     });
-    expect(morningText({ dueToday: 1, overdue: 2, slaWarning: 0, slaExceeded: 0, deferred: 0 }, true).body).toBe('3건');
+    expect(morningText({ dueToday: 1, overdue: 2, deferred: 0 }, true).body).toBe('3건');
   });
 
   it('5분 묶음 창은 분 단위로 잰다', () => {
@@ -337,13 +284,13 @@ describe('문구(§6-3)', () => {
 });
 
 describe('설정 검사(§9·§10)', () => {
-  it('저장 입력은 엄격하게 — 키 넷·값 셋·HH:MM·시작<끝·불리언', () => {
+  it('저장 입력은 엄격하게 — 키 둘·값 셋·HH:MM·시작<끝·불리언', () => {
     const ok = structuredClone(DEFAULT_NOTIFY_SETTINGS);
     expect(checkNotifySettings(ok)).toEqual(ok);
     expect(() => checkNotifySettings({ ...ok, kinds: { ...ok.kinds, due: 'loud' } })).toThrow(/kinds\.due/);
     expect(() => checkNotifySettings({ ...ok, kinds: { ...ok.kinds, extra: 'off' } })).toThrow(/kinds\.extra/);
-    const { vocSla: _v, ...three } = ok.kinds;
-    expect(() => checkNotifySettings({ ...ok, kinds: three })).toThrow(/kinds\.vocSla/);
+    const { morning: _m, ...one } = ok.kinds;
+    expect(() => checkNotifySettings({ ...ok, kinds: one })).toThrow(/kinds\.morning/);
     expect(() => checkNotifySettings({ ...ok, morningTime: '8:50' })).toThrow(/아침 요약 시각/);
     expect(() => checkNotifySettings({ ...ok, workStart: '24:00' })).toThrow(/업무 시작/);
     expect(() => checkNotifySettings({ ...ok, workStart: '19:00', workEnd: '08:00' })).toThrow(/늦어야/);
@@ -353,7 +300,7 @@ describe('설정 검사(§9·§10)', () => {
 
   it('파일 값은 틀린 칸만 기본으로', () => {
     expect(parseNotifySettings(undefined)).toEqual(DEFAULT_NOTIFY_SETTINGS);
-    const p = parseNotifySettings({ kinds: { due: 'inbox', vocSla: 'nope' }, morningTime: '09:30', workStart: 'x', hideContent: 1 });
+    const p = parseNotifySettings({ kinds: { due: 'inbox', old: 'nope' }, morningTime: '09:30', workStart: 'x', hideContent: 1 });
     expect(p).toEqual({ ...DEFAULT_NOTIFY_SETTINGS, kinds: { ...DEFAULT_NOTIFY_SETTINGS.kinds, due: 'inbox' }, morningTime: '09:30' });
     expect(parseNotifySettings({ workStart: '20:00', workEnd: '07:00' })).toMatchObject({ workStart: '08:00', workEnd: '19:00' });
   });
@@ -367,21 +314,21 @@ describe('설정 검사(§9·§10)', () => {
 });
 
 describe('2.12단계 — 문구·설정(§3-4·§5-1·§6-1)', () => {
-  it('아침 요약의 「나중에 N」 — 순서 오늘 마감 · 지남 · SLA 임박 · 초과 · 보류 · 나중에, 나중에만 있어도 Windows 알림', () => {
-    const n = { dueToday: 3, overdue: 2, slaWarning: 0, slaExceeded: 0, deferred: 1, snoozed: 1 };
+  it('아침 요약의 「나중에 N」 — 순서 오늘 마감 · 지남 · 보류 · 나중에, 나중에만 있어도 Windows 알림', () => {
+    const n = { dueToday: 3, overdue: 2, deferred: 1, snoozed: 1 };
     expect(morningText(n, false)).toEqual({ title: '오늘 요약', body: '오늘 마감 3 · 지남 2 · 보류 1 · 나중에 1', quiet: false });
     expect(morningText(n, true).body).toBe('7건');
-    expect(morningText({ dueToday: 0, overdue: 0, slaWarning: 0, slaExceeded: 0, deferred: 0, snoozed: 2 }, false)).toEqual({
+    expect(morningText({ dueToday: 0, overdue: 0, deferred: 0, snoozed: 2 }, false)).toEqual({
       title: '오늘 요약',
       body: '나중에 2',
       quiet: false,
     });
   });
 
-  it('보류 요약 문구: 제목 「보류한 알림 N건」(긴급 + 1), 긴급 갈래는 섞임 문구 순서', () => {
-    expect(heldText({ title: '오늘 요약', body: '' }, [{ label: '오늘 마감' }, { label: 'SLA 초과' }, { label: '오늘 마감' }], false)).toEqual({
-      title: '보류한 알림 4건',
-      body: '오늘 요약 · SLA 초과 1 · 오늘 마감 2',
+  it('보류 요약 문구: 제목 「보류한 알림 N건」(긴급 + 1), 긴급은 갈래별 수', () => {
+    expect(heldText({ title: '오늘 요약', body: '' }, [{ label: '오늘 마감' }, { label: '오늘 마감' }], false)).toEqual({
+      title: '보류한 알림 3건',
+      body: '오늘 요약 · 오늘 마감 2',
     });
     expect(morningTotalOf('오늘 마감 3 · 지남 12 · 나중에 1')).toBe(16);
   });

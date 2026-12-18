@@ -1,6 +1,6 @@
-// 앱 시작점: 한 번만 실행, 창 2종(사이드바·풀스크린), 전역 단축키, 위키·날짜 감시, 반영 대기열·claude 실행, 메일 회신,
-// VOC 보드(voc-cli 폴링). 계약: docs/stage1-contract.md §5, docs/stage2-contract.md §2·§7, docs/stage2.5-contract.md,
-// docs/stage2.6-contract.md, 팀 위키 동기화(docs/stage2.8-contract.md), 팀 위키 할 일·알림 N1(docs/stage2.9-contract.md),
+// 앱 시작점: 한 번만 실행, 창 2종(사이드바·풀스크린), 전역 단축키, 위키·날짜 감시, 반영 대기열·claude 실행, 메일 회신.
+// 계약: docs/stage1-contract.md §5, docs/stage2-contract.md §2·§7, docs/stage2.5-contract.md,
+// 팀 위키 동기화(docs/stage2.8-contract.md), 팀 위키 할 일·알림 N1(docs/stage2.9-contract.md),
 // 알림 N2 — 트레이·작업 표시줄 오버레이·[나중에]·Windows 알림 단추·보류(docs/stage2.12-contract.md). 자동 시작은 4단계라 여기 없다.
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -26,11 +26,8 @@ import { FEATURES } from '../shared/edition';
 import { DEFAULT_SHELL_SETTINGS, defaultNotifySettings } from '../shared/notify';
 import type {
   AppInfo,
-  FieldView,
   ChooseWikiResult,
   ClaudeStatusView,
-  ConnectionTestResult,
-  ConnectionTestStep,
   SettingsImportPreview,
   InboxState,
   NotifySettings,
@@ -80,7 +77,6 @@ import {
   broadcastSnapshotGone,
   broadcastTeamSync,
   broadcastTeamTasks,
-  broadcastVocBoard,
   broadcastWikiDocs,
   broadcastSettingsChanged,
   broadcastMailCollect,
@@ -127,23 +123,17 @@ import { TEAM_DEFAULTS_CACHE_FILE, TEAM_SETTINGS_REL, TeamDefaultsHolder } from 
 import { SETTINGS_SECTIONS, SettingsService } from './settings/service';
 import { SETTINGS_IMPORT_MAX_BYTES, buildSettingsExport, exportFileName, parseSettingsImport } from './settings/export';
 import { ImportTokens, buildDiagnostics } from './settings/info';
-import { probeHttp } from './settings/tests';
 import { MailSettingsStore, SentLog } from './mail/stores';
 import { MailboxService } from './mail/mailbox';
 import { AutoRepliedStore } from './mail/replied';
 import { MailCollector } from './mail/collector';
 import { MailAnalyzer } from './ai/mailAnalysis';
 import { cancelReplyDraft } from './replyDraft';
-import { VOC_DEFAULT_API_URL, VocApiRunner, VocSessionStore, normalizeVocApiUrl } from './voc/api';
-import { VocCliRunner, locateVocCli } from './voc/cli';
-import { VocService } from './voc/service';
-import { VocActionLog, VocSettingsStore } from './voc/settings';
 import { TeamSyncService, isInside, teamSyncConfigProblem, type TeamSyncConfig } from './teamSync/service';
 import { TeamTaskService } from './teamSync/tasks';
 import { TEAM_BACKUP_DIR, applyTeamWriteback, pruneTeamBackups, requireTeamDocPath } from './wiki/teamWriteback';
 import { createRetryBackoff, startDateWatcher, startWikiWatcher, type DateWatcher, type WikiWatcher } from './watcher';
 import { EXCLUDED_DIRS } from './wiki/fsutil';
-import { loadVocWikiPages, vocStaleNote, type VocWikiPages } from './wiki/merge';
 import { NotifyService, emptyInbox, type ToastRequest } from './notify/service';
 import { NotifyStore, appendNotifyLog } from './notify/store';
 import { WikiDocsService } from './wiki/docService';
@@ -587,113 +577,8 @@ function start(): void {
     warn: (message) => console.warn(`${LOG} ${message}`),
   });
 
-  // ---- VOC 보드(2.6단계) -------------------------------------------------------
-  // 설정(voc-settings.json)·처리 기록(voc-actions.json)도 같은 데이터 폴더에, 처음 쓸 때 연다.
-  const vocSettings = lazy('VOC 설정', () => new VocSettingsStore(dataDir, warnData));
-  const vocActions = lazy('VOC 처리 기록', () => new VocActionLog(dataDir, warnData));
-
-  /** voc-cli 위치: WIKI_RADAR_VOC_CLI → 설정 jarPath → 기본 폴더(명세 §1). 설정을 못 읽으면 설정 없이 찾는다 */
-  function locateVoc(): ReturnType<typeof locateVocCli> {
-    let jarPath: string | undefined;
-    try {
-      jarPath = vocSettings().get().jarPath;
-    } catch (err) {
-      console.warn(`${LOG} VOC 설정을 읽지 못해 기본 위치에서 voc-cli 를 찾음:`, err instanceof Error ? err.message : err);
-    }
-    return locateVocCli({ env: process.env, ...(jarPath ? { jarPath } : {}) });
-  }
-  // 첨부는 데이터 폴더의 voc-files/<ticketId>/ 에만 받는다(명세 §14 — runner 가 file download 의 --out 을 이 아래로만 허용한다)
-  const vocFilesDir = path.join(dataDir, 'voc-files');
-  // 기본은 앱이 VOC API 를 직접 부른다(명세 §15 — java·jar 가 필요 없다). WIKI_RADAR_VOC_CLI(jar 또는 시험용 .mjs)를 주면
-  // 예전처럼 voc-cli 를 띄운다 — 실행할 때마다 위치를 다시 찾고, 작업 폴더는 데이터 폴더 아래 빈 전용 폴더
-  // (java 런처가 인자의 `*`·`?` 를 작업 폴더 파일 이름으로 펼치지 않게).
-  const useVocCli = !!process.env.WIKI_RADAR_VOC_CLI?.trim();
-  /** VOC 백엔드 주소: WIKI_RADAR_VOC_URL → 설정 apiUrl → 팀 기본값 voc.apiUrl(2.13단계 §C-5) → 기본 */
-  const vocApiUrl = (): string => {
-    const fromEnv = normalizeVocApiUrl(process.env.WIKI_RADAR_VOC_URL);
-    if (fromEnv) return fromEnv;
-    try {
-      const fromSettings = normalizeVocApiUrl(vocSettings().get().apiUrl);
-      if (fromSettings) return fromSettings;
-    } catch {
-      // 설정을 못 읽으면 팀·기본 주소
-    }
-    const fromTeam = normalizeVocApiUrl(teamDefaults.values().voc?.apiUrl);
-    return fromTeam ?? VOC_DEFAULT_API_URL;
-  };
-  const vocRunner = useVocCli
-    ? new VocCliRunner({ locate: locateVoc, workDir: path.join(dataDir, 'voc-cwd'), downloadRoot: vocFilesDir })
-    : new VocApiRunner({
-        apiUrl: vocApiUrl,
-        // 토큰은 Windows 계정으로 암호화해 둔다. 암호화를 못 쓰면 파일에 쓰지 않는다(앱을 켜 둔 동안만)
-        sessions: new VocSessionStore(path.join(dataDir, 'voc-session.bin'), {
-          encrypt: (text) => {
-            if (!safeStorage.isEncryptionAvailable()) throw new Error('암호화를 쓸 수 없음');
-            return safeStorage.encryptString(text);
-          },
-          decrypt: (data) => safeStorage.decryptString(data),
-        }),
-        downloadRoot: vocFilesDir,
-        appVersion: app.getVersion(),
-      });
-
-  /**
-   * VOC 고객사·시스템 → 위키 문서 표(link_raw.py 매핑 + wiki/ 아래 문서 이름). 처음 쓸 때 만들고,
-   * 위키가 바뀌면(감시) 버려 다음에 다시 만든다.
-   */
-  let vocWikiPages: VocWikiPages | null = null;
-  const vocPageMaps = (): VocWikiPages => {
-    vocWikiPages ??= loadVocWikiPages(config.wikiRoot, warnData);
-    return vocWikiPages;
-  };
-
-  /** 나 찾기 보조: 2.5단계 SMTP 계정 주소(비밀번호는 쓰지 않는다). 못 읽으면 없음 */
-  const vocFallbackEmail = (): string | undefined => {
-    try {
-      const account = smtpAccountNow();
-      return account.ok ? account.account.user : undefined;
-    } catch {
-      return undefined;
-    }
-  };
-
-  /** 마지막으로 본 VOC 로그인 이름(바뀌면 팀 할 일을 다시 가른다) */
-  let lastVocName: string | null = null;
-  /** 팀 위키 할 일(아래에서 만든다 — VOC 보드가 먼저 올 수 있어 늦게 묶는다) */
+  /** 팀 위키 할 일(아래에서 만든다 — 설정 변경·동기화가 먼저 올 수 있어 늦게 묶는다) */
   let teamTasks: TeamTaskService | null = null;
-  const vocService = new VocService({
-    runner: vocRunner,
-    terminalLogin: useVocCli,
-    settings: vocSettings,
-    actions: vocActions,
-    today: getToday,
-    holidays: config.holidays,
-    pageMaps: vocPageMaps,
-    fallbackEmail: vocFallbackEmail,
-    filesDir: vocFilesDir,
-    // 보드는 두 창에 방송하고, 내 담당 VOC 할 일은 파일을 다시 읽지 않고 스냅샷에 다시 합쳐 방송한다(명세 §5).
-    // 새로 받지 못하는 동안 남겨 둔 할 일에는 "VOC 할 일은 10:32 기준" 경고를 붙인다.
-    onBoard: (board, tasks) => {
-      broadcastVocBoard(board);
-      const merged = snapshots.setVocTasks(tasks, vocStaleNote(board, tasks.length, getToday()));
-      if (merged) publishSnapshot(merged);
-      // 알림(SLA·새 배정·아침 요약 숫자)
-      notifyService?.setBoard(board);
-      recomputeShell();
-      // 설정 › 나의 이름이 비었으면 VOC 로그인 이름이 나의 이름이다 — 바뀌면 팀 할 일의 내 것을 다시 가른다(2.9단계 §3)
-      const vocName = board.me?.name ?? null;
-      if (vocName !== lastVocName) {
-        lastVocName = vocName;
-        teamTasks?.reload('VOC 로그인 이름');
-      }
-    },
-  });
-  if (useVocCli) {
-    const loc = locateVoc();
-    console.log(`${LOG} voc-cli: ${loc.ok ? `${loc.kind} · ${[loc.command, ...loc.baseArgs].join(' ')}` : loc.message}`);
-  } else {
-    console.log(`${LOG} VOC: API 직접 호출 · ${vocApiUrl()}`);
-  }
 
   // ---- 알림 N1(2.9단계 §6~§8) ----------------------------------------------------
   // 시험 모드(WIKI_RADAR_TEST_MODE=1)에서는 Windows 알림 대신 <데이터 폴더>/notify-log.jsonl 에 쓰고, WIKI_RADAR_NOW 가 없으면
@@ -1011,7 +896,6 @@ function start(): void {
       const now = config.clock.now();
       const team = teamSyncConfig().enabled ? teamSync.status() : null;
       const problems = problemList({
-        board: vocService.board(),
         team,
         wikiOk: isDirectory(config.wikiRoot),
         toastFailedToday: !!notifyService?.lastToastFailure(),
@@ -1209,8 +1093,8 @@ function start(): void {
   });
 
   // ---- 팀 위키 할 일(2.9단계 §3·§5) --------------------------------------------
-  // 나의 이름들: 설정 › 나의 이름(없으면 VOC 로그인 이름) + 다른 표기
-  const myTeamNames = () => myNames(appSettings.get().me, vocService.board().me?.name);
+  // 나의 이름들: 설정 › 나의 이름 + 다른 표기
+  const myTeamNames = () => myNames(appSettings.get().me);
   /** 팀 설정의 문제(동기화와 같은 검사 — 개인 위키와 겹침 등). 꺼져 있으면 null */
   const teamConfigProblem = (cfg: TeamSyncConfig): string | null =>
     cfg.enabled ? teamSyncConfigProblem(cfg, [config.wikiRoot]) : null;
@@ -1261,7 +1145,6 @@ function start(): void {
     testMode: testModeEnv,
     builtinUpdateUrl: DEFAULT_UPDATE_URL,
     claude: claudeStatus,
-    vocTest: vocTestConnection,
     onChanged: onSettingsChanged,
     log: (message) => console.log(`${LOG} ${message}`),
   });
@@ -1368,44 +1251,6 @@ function start(): void {
     return view;
   }
 
-  // ---- VOC 칸 연결 시험(§C-5) -----------------------------------------------------------
-  async function vocTestConnection(draftUrl: string | undefined): Promise<ConnectionTestResult> {
-    const started = Date.now();
-    const steps: ConnectionTestStep[] = [];
-    const done = (): ConnectionTestResult => ({ ok: steps.length > 0 && steps.every((s) => s.ok), steps, ms: Date.now() - started });
-    const current = vocApiUrl();
-    // 환경 변수로 정한 주소는 화면에서 바꿀 수 없다 — 쓰지 않을 주소는 시험하지 않는다(§A-3)
-    if (draftUrl && normalizeVocApiUrl(process.env.WIKI_RADAR_VOC_URL) && normalizeVocApiUrl(draftUrl) !== current) {
-      steps.push({ label: '설정', ok: false, detail: 'VOC 서버 주소를 환경 변수 WIKI_RADAR_VOC_URL 로 정해 두어 다른 주소는 시험하지 않습니다' });
-      return done();
-    }
-    const url = draftUrl ? normalizeVocApiUrl(draftUrl) : current;
-    if (!url) {
-      steps.push({ label: '설정', ok: false, detail: 'VOC 서버 주소 형식이 맞지 않습니다(https://호스트[:포트])' });
-      return done();
-    }
-    if (url === current || useVocCli) {
-      const who = await vocService.whoami();
-      if (who.ok) {
-        steps.push({ label: '연결', ok: true, detail: useVocCli ? 'voc-cli' : url });
-        steps.push({ label: '로그인', ok: true, detail: `연결됨 · ${who.name ?? who.loginId ?? '이름 모름'}` });
-        return done();
-      }
-      if (useVocCli) {
-        steps.push({ label: '연결', ok: who.state === 'login', detail: who.message.slice(0, 200) });
-        if (who.state === 'login') steps.push({ label: '로그인', ok: true, warn: true, detail: '로그인 필요' });
-        return done();
-      }
-    }
-    const p = await probeHttp(url, { testMode: testModeEnv });
-    if (!p.ok) steps.push({ label: '연결', ok: false, detail: p.problem });
-    else {
-      steps.push({ label: '연결', ok: true, detail: `서버 응답(${p.status})` });
-      steps.push({ label: '로그인', ok: true, warn: true, detail: '로그인 필요' });
-    }
-    return done();
-  }
-
   // ---- 정보 칸(§C-6) ------------------------------------------------------------------
   function appInfo(): AppInfo {
     return {
@@ -1421,29 +1266,7 @@ function start(): void {
       testMode: testModeEnv,
       teamDefaults: teamDefaults.current(),
       teamDefaultsFile: TEAM_SETTINGS_REL,
-      voc: { apiUrl: vocApiUrlView(), cli: useVocCli },
     };
-  }
-
-  /** VOC 서버 주소와 출처(설정 › VOC 칸 머리 — vocApiUrl 과 같은 순서) */
-  function vocApiUrlView(): FieldView<string> {
-    const fromEnv = normalizeVocApiUrl(process.env.WIKI_RADAR_VOC_URL);
-    if (fromEnv) return { value: fromEnv, source: 'env', envName: 'WIKI_RADAR_VOC_URL' };
-    let user: string | null = null;
-    try {
-      user = normalizeVocApiUrl(vocSettings().get().apiUrl);
-    } catch {
-      // 설정을 못 읽으면 팀·기본 주소
-    }
-    const team = normalizeVocApiUrl(teamDefaults.values().voc?.apiUrl);
-    const out: FieldView<string> = user
-      ? { value: user, source: 'user', userValue: user }
-      : team
-        ? { value: team, source: 'team' }
-        : { value: VOC_DEFAULT_API_URL, source: 'builtin' };
-    if (team) out.teamValue = team;
-    out.builtinValue = VOC_DEFAULT_API_URL;
-    return out;
   }
 
   function diagnostics(): string {
@@ -1511,7 +1334,6 @@ function start(): void {
     const payload = buildSettingsExport({
       app: appSettings.get(),
       mail: safe(() => mailSettings().get()),
-      voc: safe(() => vocSettings().get()),
       appVersion: app.getVersion(),
       exportedAt: localDateTimeString(config.clock.now()),
     });
@@ -1560,26 +1382,14 @@ function start(): void {
         return null;
       }
     };
-    const vocNow = safe(() => vocSettings().get());
-    const sections = settings.previewImport(parsed, { mail: safe(() => mailSettings().get()), voc: vocNow ? { ...vocNow } : null });
+    const sections = settings.previewImport(parsed, { mail: safe(() => mailSettings().get()) });
     return { token: importTokens.put(parsed), sections };
   }
 
   function applySettingsImport(token: string, sections: string[]): { applied: string[] } {
     const parsed = importTokens.take(token);
-    const applied = settings.applyImport(parsed, sections, (v) => {
-      const cur = vocSettings().get();
-      vocSettings().save({ ...cur, ...v });
-      void vocService.refresh().catch(() => undefined);
-    });
+    const applied = settings.applyImport(parsed, sections);
     return { applied };
-  }
-
-  async function vocLogout(): Promise<void> {
-    if (useVocCli || !(vocRunner instanceof VocApiRunner)) throw new Error('voc-cli 를 쓰는 중이라 앱에서 로그아웃하지 않습니다');
-    vocRunner.logout();
-    console.log(`${LOG} VOC 로그아웃(세션 파일 지움)`);
-    void vocService.refresh().catch(() => undefined);
   }
 
   // ---- 위키 검색·미리보기·변경 피드(3a단계) ------------------------------------------
@@ -1679,9 +1489,9 @@ function start(): void {
   }
 
   // ---- 설정 › 나(2.9단계 §4-4) ------------------------------------------------
-  // 내 이름이 비어 있으면 VOC 보드가 찾은 로그인 이름을 쓴다(메일 보내는 이름은 쓰지 않는다 — 명세 §3 결정).
+  // 메일 보내는 이름은 쓰지 않는다(명세 §3 결정).
   function meInfo(): MeInfo {
-    return meInfoOf(appSettings.get().me, vocService.board().me?.name);
+    return meInfoOf(appSettings.get().me);
   }
 
   function saveMe(settings: MeSettings): MeInfo {
@@ -1704,20 +1514,6 @@ function start(): void {
       await shell.openExternal('obsidian://open?path=' + encodeURIComponent(local));
     } catch (err) {
       throw new Error(`Obsidian을 열지 못했습니다: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  /** VOC 폴링을 멈추고 돌고 있는 voc-cli 를 프로세스 트리째 끝낸다. 여러 번 불러도 된다 */
-  function stopVoc(): void {
-    try {
-      vocService.stop();
-    } catch (err) {
-      console.warn(`${LOG} VOC 폴링을 멈추지 못함:`, err);
-    }
-    try {
-      vocRunner.stopAll();
-    } catch (err) {
-      console.warn(`${LOG} voc-cli 를 끝내지 못함:`, err);
     }
   }
 
@@ -1817,7 +1613,6 @@ function start(): void {
     win.on('session-end', () => {
       quitting = true;
       stopClaudeRuns();
-      stopVoc();
     });
   }
 
@@ -2088,7 +1883,6 @@ function start(): void {
     } catch {
       if (!isDirectory(config.wikiRoot)) notifyService.noteSnapshotMissing();
     }
-    notifyService.setBoard(vocService.board());
     notifyTimer = setInterval(() => notifyService?.tick(), DATE_CHECK_INTERVAL_MS);
   }
 
@@ -2105,13 +1899,10 @@ function start(): void {
     quitting = true;
     // claude 가 돌고 있으면 끝낸다(Windows 는 부모가 끝나도 자식을 끝내지 않는다 — 앱을 끈 뒤에도 위키를 고치게 된다).
     stopClaudeRuns();
-    // voc-cli(java)도 같은 이유로 끝내고 폴링을 멈춘다.
-    stopVoc();
   });
   // 어떤 경로로 끝나든(예외로 인한 종료 포함) 마지막으로 한 번 더. 동기 호출만 한다.
   process.once('exit', () => {
     stopClaudeRuns();
-    stopVoc();
   });
 
   // 창이 모두 닫혀도 스스로 끝내지 않는다(종료는 quit() 으로만). 이 수신기가 있으면 기본 종료가 꺼진다.
@@ -2121,7 +1912,6 @@ function start(): void {
 
   app.on('will-quit', () => {
     stopClaudeRuns();
-    stopVoc();
     globalShortcut.unregisterAll();
     partialRetry.stop();
     teamSync.stop();
@@ -2265,8 +2055,6 @@ function start(): void {
         sentLog,
         mailSettings,
         getClaudePath: () => findClaudePath(),
-        voc: vocService,
-        vocSettings,
         setup: {
           status: setupStatus,
           chooseWiki: chooseWikiFolder,
@@ -2329,7 +2117,6 @@ function start(): void {
           importDotEnv: () => settings.importDotEnvAccount(),
           teamDefaults: async (refresh) => (refresh ? teamDefaults.refresh(false) : teamDefaults.current()),
           pickFolder,
-          vocLogout,
           appInfo,
           checkForUpdate: () => checkForUpdateNow({ testMode: testModeEnv }),
           openFolder: openAppFolder,
@@ -2337,10 +2124,6 @@ function start(): void {
           exportSettings: exportSettingsFile,
           previewImport: previewSettingsImport,
           applyImport: applySettingsImport,
-        },
-        beforeVocAction: (input) => {
-          const meId = vocService.board().me?.id;
-          if (input.kind === 'assign' && meId !== undefined && input.value === String(meId)) notifyService?.noteSelfAssign(input.ticketId);
         },
       });
 
@@ -2367,9 +2150,7 @@ function start(): void {
       } catch (err) {
         console.warn(`${LOG} 처음 실행 점검을 하지 못함:`, err);
       }
-      // 첫 받기는 5초 뒤, 그다음은 설정 주기마다(로그인 필요 상태면 멈춘다 — VocService)
-      // 공개판은 VOC·로컬 LLM·팀 위키를 시작하지 않는다(src/shared/edition.ts)
-      if (FEATURES.voc) vocService.start();
+      // 공개판은 로컬 LLM·팀 위키를 시작하지 않는다(src/shared/edition.ts)
       // 메일함: 지난 색인 캐시로 바로 보이고 증분 색인·raw/mail 감시·10분마다 다시 확인을 시작한다
       void mailbox?.start();
       // 답장한 「회신:」 할 일 자동 완료 — 메일함 요약이 올 때마다(첫 색인 포함)
@@ -2417,8 +2198,6 @@ function start(): void {
         debounceMs: WATCH_DEBOUNCE_MS,
         retryMs: WATCH_RETRY_MS,
         onSettled: () => {
-          // 문서가 생기거나 link_raw.py 가 바뀌었을 수 있다 — VOC 문서 연결 표는 다음에 쓸 때 다시 만든다
-          vocWikiPages = null;
           refreshAndBroadcast();
           // 주간 할 일(포크): 옵시디언에서 고친 주간 파일을 다시 읽게
           broadcastDashboard('weekly');
@@ -2441,16 +2220,15 @@ function start(): void {
           void wikiDocs?.refreshAll().catch(() => undefined);
         },
       });
-      // 알림 N1: 60초마다 · 스냅샷·VOC 보드가 올 때 판정한다(§6-5)
+      // 알림 N1: 60초마다 · 스냅샷이 올 때 판정한다(§6-5)
       startNotify();
       // 트레이·작업 표시줄(2.12단계): 창과 알림 서비스를 만든 뒤
       startShell();
-      // 절전에서 깨어나면 1분을 기다리지 않고 바로 날짜를 본다. VOC 도 한 번 새로 받는다(명세 §2-3). 알림도 한 번 판정한다
+      // 절전에서 깨어나면 1분을 기다리지 않고 바로 날짜를 본다. 알림도 한 번 판정한다
       powerMonitor.on('resume', () => {
         dateWatcher?.checkNow();
         notifyService?.tick();
         recomputeShell();
-        if (FEATURES.voc) vocService.onResume();
         if (teamSyncConfig().enabled) void teamSync.runNow();
       });
     })

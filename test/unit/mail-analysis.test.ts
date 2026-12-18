@@ -84,12 +84,12 @@ describe('프롬프트·결과', () => {
   it('결과 검사: 제목의 대괄호·# 제거 · 날짜는 달력에 있는 날만 · kind 밖은 other · 요약·reply 필수', () => {
     const a = toMailAnalysis(RESULT)!;
     expect(a.task).toEqual({ title: '대륙 10월 단가표 송부', due: '2026-10-23' });
-    expect(a.voc).toBeUndefined();
     expect(toMailAnalysis({ ...RESULT, due: '2026-02-30', kind: 'weird' })).toMatchObject({ kind: 'other' });
     expect(toMailAnalysis({ ...RESULT, due: '2026-02-30' })?.due).toBeUndefined();
     expect(toMailAnalysis({ ...RESULT, summary: '' })).toBeNull();
     expect(toMailAnalysis({ ...RESULT, reply: 'yes' })).toBeNull();
-    expect(toMailAnalysis({ ...RESULT, voc: { reason: '고객 장애 문의' } })?.voc).toEqual({ reason: '고객 장애 문의' });
+    // 옛 프롬프트의 voc 칸이 와도 결과에 싣지 않는다
+    expect(Object.keys(toMailAnalysis({ ...RESULT, voc: { reason: '고객 장애 문의' } }) ?? {})).not.toContain('voc');
   });
 
   it('대상: 내 사본·노이즈·의심·14일 넘은 메일은 빼다', () => {

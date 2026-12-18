@@ -60,12 +60,11 @@ describe('repliedTasks — 보낸편지함 내 사본으로 답장 판정', () =
     expect(repliedTasks([task('k1', orig.path)], box([orig, early, other], { 'm:a': ['m:a', 'm:e', 'm:o'] }), () => false)).toEqual([]);
   });
 
-  it('기억한 메일(되돌린 할 일)·완료·VOC·팀·메일 없는 할 일은 고르지 않는다', () => {
+  it('기억한 메일(되돌린 할 일)·완료·팀·메일 없는 할 일은 고르지 않는다', () => {
     const sent = mail('m:s', { imapFolder: 'Sent', inReplyTo: '<A@x>', dateMs: 2_000 });
     const b = box([orig, sent]);
     expect(repliedTasks([task('k1', orig.path)], b, (k) => k === 'm:a')).toEqual([]);
     expect(repliedTasks([task('k1', orig.path, { status: 'done' })], b, () => false)).toEqual([]);
-    expect(repliedTasks([task('v:1', orig.path, { source: 'voc' })], b, () => false)).toEqual([]);
     expect(repliedTasks([task('t:1', orig.path, { source: 'team' })], b, () => false)).toEqual([]);
     expect(repliedTasks([task('k2', undefined)], b, () => false)).toEqual([]);
   });

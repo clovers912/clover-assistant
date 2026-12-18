@@ -14,7 +14,6 @@ import type {
   SettingsSectionView,
   SetupStatus,
   TeamDefaultsSummary,
-  VocBoard,
 } from '../../shared/types';
 import { setupRows, type SetupKey } from './setup';
 
@@ -30,15 +29,13 @@ export const SETTINGS_TAB_LABEL: Readonly<Record<SettingsTab, string>> = {
   mailIn: '메일 받기',
   mailOut: '메일 보내기',
   ai: 'AI',
-  voc: 'VOC',
   notify: '알림',
   info: '정보',
 };
 
-/** 공개판에서 가린 칸(src/shared/edition.ts) — 「나」(담당 이름)는 팀 할 일·VOC 에만 쓴다 */
+/** 공개판에서 가린 칸(src/shared/edition.ts) — 「나」(담당 이름)는 팀 할 일에만 쓴다 */
 const HIDDEN_TABS: ReadonlySet<SettingsTab> = new Set<SettingsTab>([
-  ...(FEATURES.voc ? [] : (['voc'] as const)),
-  ...(FEATURES.voc || FEATURES.teamWiki ? [] : (['me'] as const)),
+  ...(FEATURES.teamWiki ? [] : (['me'] as const)),
   // 달력 칸은 포크 전용(src/shared/fork.ts)
   ...(CALENDAR_ENABLED ? [] : (['calendar', 'dashboard'] as const)),
 ]);
@@ -56,7 +53,6 @@ export const SETUP_FIX_TAB: Readonly<Record<SetupKey | 'teamsync', SettingsTab>>
   mail: 'mailOut',
   mailIn: 'mailIn',
   ai: 'ai',
-  voc: 'voc',
   notify: 'notify',
   team: 'info',
   secrets: 'mailIn',
@@ -64,10 +60,10 @@ export const SETUP_FIX_TAB: Readonly<Record<SetupKey | 'teamsync', SettingsTab>>
 };
 
 /** 칸 옆 앰버 점: 점검 줄의 warn/off 가 가리키는 칸들 */
-export function tabDots(status: SetupStatus | null, board: VocBoard | null, teamSyncTone?: string | null): Set<SettingsTab> {
+export function tabDots(status: SetupStatus | null, teamSyncTone?: string | null): Set<SettingsTab> {
   const out = new Set<SettingsTab>();
   if (status) {
-    for (const row of setupRows(status, board)) {
+    for (const row of setupRows(status)) {
       if (row.tone === 'warn' || row.tone === 'off') out.add(SETUP_FIX_TAB[row.key]);
     }
   }

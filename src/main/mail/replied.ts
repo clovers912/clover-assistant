@@ -29,7 +29,7 @@ const normId = (id: string | undefined): string => (id ?? '').trim().replace(/^<
 
 /**
  * 답장을 이미 보낸 열린 메일 할 일. skip 은 전에 자동 완료한 메일(되돌리기한 것을 다시 닫지 않게).
- * 개인 위키 할 일(curated·checkbox)만 — VOC·팀 할 일은 고르지 않는다.
+ * 개인 위키 할 일(curated·checkbox)만 — 팀 할 일은 고르지 않는다.
  */
 export function repliedTasks(tasks: readonly Task[], mailbox: RepliedMailbox, skip: (key: MailKey) => boolean): RepliedTask[] {
   const open = tasks.filter((t) => t.status === 'open' && t.mail && (t.source === 'curated' || t.source === 'checkbox'));

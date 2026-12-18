@@ -8,7 +8,7 @@ import { IconCopy, IconDownload, IconFolder, IconRefresh, IconUpload } from '../
 import { useSettingsSection } from '../../../hooks/useSettingsSection';
 import { normalizeTeamSummary } from '../../../lib/settings';
 import { errorText } from '../../../lib/snapshot';
-import { copyText } from '../voc/VocBanner';
+import { copyText } from '../../../lib/clipboard';
 import type { SectionProps } from './MailInSettings';
 import { SectionNotes, SettingsField, TeamLine } from './SettingsField';
 import { SettingsFooter } from './SettingsFooter';
@@ -78,7 +78,7 @@ export function InfoSettings({ today, notify, panelId, tabId, onDirty }: Section
     run('export', async () => {
       if (!api || typeof api.exportSettings !== 'function') return;
       const r = await api.exportSettings();
-      if (r.saved) setLine({ tone: 'ok', text: `설정을 내보냈습니다: ${r.path ?? ''}(비밀번호·VOC 로그인·이 PC 경로는 뺐습니다)` });
+      if (r.saved) setLine({ tone: 'ok', text: `설정을 내보냈습니다: ${r.path ?? ''}(비밀번호·이 PC 경로는 뺐습니다)` });
     });
 
   const previewImport = (): Promise<void> =>
@@ -190,7 +190,7 @@ export function InfoSettings({ today, notify, panelId, tabId, onDirty }: Section
 
       <div className="sv-group">
         <h3 className="field-label">설정 내보내기·가져오기</h3>
-        <p className="field-note">비밀번호·키·VOC 로그인·이 PC 의 경로는 내보내지 않습니다.</p>
+        <p className="field-note">비밀번호·키·이 PC 의 경로는 내보내지 않습니다.</p>
         <div className="setup-actions">
           <button type="button" className="btn btn--secondary" data-testid="sv-export" disabled={busy !== null} onClick={() => void exportSettings()}>
             <IconUpload size={16} />

@@ -62,7 +62,7 @@ function mail(key: string, over: Partial<MailThreadMail> = {}): MailThreadMail {
 }
 
 function detail(mails: MailThreadMail[]): MailThreadDetail {
-  return { id: 'th:000000000001', threadKey: '제목', subject: '제목', mails, links: { tasks: [], voc: [], sent: [] } };
+  return { id: 'th:000000000001', threadKey: '제목', subject: '제목', mails, links: { tasks: [], sent: [] } };
 }
 
 const K1 = 'm:0000000000000001';

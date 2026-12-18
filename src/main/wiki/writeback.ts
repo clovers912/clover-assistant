@@ -1018,9 +1018,9 @@ export interface LineFieldInput {
   today: string;
   /** 스냅샷의 체크박스 할 일, 또는 체크박스 줄에 연결된 큐레이션 할 일(file·line·rawLine·anchors 를 쓴다) */
   task: Task;
-  /** 필드 이름(예: voc). 글자·숫자·_ 만 */
+  /** 필드 이름(예: ref). 글자·숫자·_ 만 */
   key: string;
-  /** 필드 값(예: VOC-2026-0012). 대괄호·줄바꿈 없음 */
+  /** 필드 값(예: REF-2026-0012). 대괄호·줄바꿈 없음 */
   value: string;
   /** 백업 폴더 이름에 쓸 시각. 없으면 지금 */
   now?: Date;
@@ -1050,8 +1050,8 @@ export function lineFieldValue(line: string, key: string): string | undefined {
 }
 
 /**
- * 이 줄에 key 필드가 이미 있는가 — 값이 빈 `[voc::]`, rawFields 가 못 읽는 모양(`[voc::` 뒤에 `]` 가 없음 등)도 있는 것으로 본다.
- * applyLineField 가 같은 판정으로 거부하므로, 줄에 붙이기 전에 되돌릴 수 없는 일(VOC 티켓 만들기)을 하는 쪽도 이것으로 먼저 본다
+ * 이 줄에 key 필드가 이미 있는가 — 값이 빈 `[ref::]`, rawFields 가 못 읽는 모양(`[ref::` 뒤에 `]` 가 없음 등)도 있는 것으로 본다.
+ * applyLineField 가 같은 판정으로 거부하므로, 줄에 붙이기 전에 되돌릴 수 없는 일을 하는 쪽도 이것으로 먼저 본다
  */
 export function hasLineField(line: string, key: string): boolean {
   if (typeof line !== 'string' || typeof key !== 'string' || key === '') return false;
@@ -1087,7 +1087,7 @@ function findTaskLine(lines: readonly string[], task: Task, anchor: string): num
 }
 
 /**
- * 체크박스 할 일 줄(큐레이션 할 일이면 스냅샷이 연결한 앵커 줄) 끝에 ` [key:: value]` 를 붙인다(2.6단계 §6 — VOC 등록 번호). 같은 key 가 줄에 이미 있으면
+ * 체크박스 할 일 줄(큐레이션 할 일이면 스냅샷이 연결한 앵커 줄) 끝에 ` [key:: value]` 를 붙인다(2.6단계 §6). 같은 key 가 줄에 이미 있으면
  * 바꾸지 않고 던진다. 안전장치는 applyWriteback 과 같다: 쓰기 허용 목록, 쓰기 직전 재확인(바뀌었으면 다시 읽고
  * 처음부터 — 모두 3번), 쓰기로 열어 보기, 백업, 같은 폴더 임시 파일 → 이름 바꾸기, 줄바꿈·BOM 유지.
  * 핵심문구(ID)는 바뀌지 않는다(필드는 core_of 가 떼어 낸다). sync_todo 는 모르는 필드를 그대로 둔다.

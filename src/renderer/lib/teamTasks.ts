@@ -18,7 +18,7 @@ export function normalizeTeamBoard(raw: unknown): TeamTaskBoard | null {
   if (!STATES.has(r.state as string)) return null;
   const me = r.me as Record<string, unknown> | undefined;
   const names = me && Array.isArray(me.names) ? me.names.filter(isStr) : [];
-  const source = me && (me.source === 'settings' || me.source === 'voc' || me.source === 'none') ? me.source : 'none';
+  const source = me && (me.source === 'settings' || me.source === 'none') ? me.source : 'none';
   const tasks = Array.isArray(r.tasks)
     ? (r.tasks as unknown[]).filter((t): t is Task => !!t && typeof t === 'object' && isStr((t as Task).id) && isStr((t as Task).title))
     : [];

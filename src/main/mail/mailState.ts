@@ -28,8 +28,6 @@ export interface MailMark {
   replyNeeded?: string;
   /** 「처리함」 시각 */
   archived?: string;
-  /** 메일함에서 VOC 로 등록(할 일 없이 — §7-2) */
-  voc?: { number: string; ticketId: number; at: string };
   /** 메일함에서 [할 일로] 만든 줄의 파일(§7-3) */
   task?: { file: string; at: string };
   /** 위키 반영 실행이 이 메일을 보냈고 성공함(2.14단계 §7-1) — skipped = Claude 가 건너뜀 */
@@ -100,10 +98,6 @@ function toMark(raw: unknown): MailMark | null {
   const r = raw as Record<string, unknown>;
   const m: MailMark = {};
   for (const k of ['read', 'unread', 'replyNeeded', 'archived'] as const) if (isoOk(r[k])) m[k] = r[k] as string;
-  const v = r.voc as Record<string, unknown> | undefined;
-  if (v && typeof v === 'object' && typeof v.number === 'string' && v.number.length <= 40 && typeof v.ticketId === 'number' && isoOk(v.at)) {
-    m.voc = { number: v.number, ticketId: v.ticketId, at: v.at };
-  }
   const t = r.task as Record<string, unknown> | undefined;
   if (t && typeof t === 'object' && typeof t.file === 'string' && t.file.length <= 1024 && isoOk(t.at)) m.task = { file: t.file, at: t.at };
   const w = r.wiki as Record<string, unknown> | undefined;
@@ -131,12 +125,12 @@ export function parseMailStateFile(value: unknown): MailStateFile | null {
 
 /** 표시가 하나도 의미 없으면(빈 객체·path 만) 지운다 */
 function isEmptyMark(m: MailMark): boolean {
-  return !m.read && !m.unread && !m.replyNeeded && !m.archived && !m.voc && !m.task && !m.wiki;
+  return !m.read && !m.unread && !m.replyNeeded && !m.archived && !m.task && !m.wiki;
 }
 
 /** read 만 있는 항목인가(버려도 판정이 거의 같다 — 기준선 이전 메일은 어차피 읽음). 위키 반영 표시가 있으면 남긴다 */
 function readOnly(m: MailMark): boolean {
-  return !!m.read && !m.unread && !m.replyNeeded && !m.archived && !m.voc && !m.task && !m.wiki;
+  return !!m.read && !m.unread && !m.replyNeeded && !m.archived && !m.task && !m.wiki;
 }
 
 /** 한도(§3-1): 항목 수·파일 크기를 넘으면 read 만 있는 오래된 항목부터 버린다 */
@@ -336,14 +330,6 @@ export class MailStateStore {
     if (changed === 0) return 0;
     this.commit(before);
     return changed;
-  }
-
-  /** 메일함 VOC 등록 기록(§7-2) */
-  setVoc(key: MailKey, voc: { number: string; ticketId: number }, p?: string): void {
-    this.update(key, (m) => {
-      m.voc = { number: voc.number, ticketId: voc.ticketId, at: this.now().toISOString() };
-      if (p) m.path = p;
-    });
   }
 
   /** [할 일로] 기록(§7-3) */

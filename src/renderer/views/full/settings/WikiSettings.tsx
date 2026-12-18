@@ -51,7 +51,7 @@ export function WikiSettings({ today, notify, panelId, tabId, onDirty, setup, te
               {(
                 [
                   ['folder', '폴더'],
-                  ['none', FEATURES.voc || FEATURES.teamWiki ? '없음 — 팀 위키·VOC 만 씀' : '없음 — 메일만 씀'],
+                  ['none', FEATURES.teamWiki ? '없음 — 팀 위키만 씀' : '없음 — 메일만 씀'],
                 ] as const
               ).map(([value, label]) => (
                 <label key={value} className={cls('radio-card', mode === value && 'is-checked')}>

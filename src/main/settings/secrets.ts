@@ -1,7 +1,7 @@
 // 비밀 저장소(<데이터 폴더>/secrets.bin — 2.13단계 명세 §A-2). electron 을 import 하지 않는다(암호화는 주입).
 //
 // - 내용: codec.encrypt(JSON.stringify({ version: 1, values: { [key]: string } })). 키는 SECRET_KEYS 셋만 — 그 밖은 읽을 때 버린다.
-// - codec 은 VocSessionStore 와 같은 꼴 — main 이 Electron safeStorage 로 만든다(쓸 수 없으면 encrypt 가 던진다).
+// - codec 은 main 이 Electron safeStorage 로 만든다(쓸 수 없으면 encrypt 가 던진다).
 // - 암호화를 쓸 수 없으면 파일에 쓰지 않고 메모리에만 둔다(storage()='memory'). 평문 예비 저장은 하지 않는다.
 // - 풀지 못하면(다른 Windows 계정·다른 PC 에서 가져온 파일·깨짐) 빈 것으로 보고 secrets.bin.broken-<시각> 으로 옮긴다(loadProblem).
 // - 값은 get() 으로 main 안에서만 꺼낸다(연결·발송 때). 어떤 IPC 응답·로그·오류 문장에도 넣지 않는다.

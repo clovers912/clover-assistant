@@ -7,7 +7,6 @@ import {
   requireMailPath,
   requireMailThreadId,
   requireMailThreadQuery,
-  requireMailVocCreateInput,
   requireRevealInput,
   requireSendMailReplyInput,
   requireSetMailStateInput,
@@ -137,28 +136,6 @@ describe('requireSendMailReplyInput', () => {
     const out = requireSendMailReplyInput({ ...ok, taskId: 'c:1', save: { x: 1 } }) as unknown as Record<string, unknown>;
     expect(out.taskId).toBeUndefined();
     expect(out.save).toBeUndefined();
-  });
-});
-
-describe('requireMailVocCreateInput', () => {
-  const ok = {
-    createId: 'abcdef12-3456',
-    path: P,
-    title: '자재 문의',
-    description: '내용',
-    customerId: 7,
-    system: 'SYS0001',
-    requestType: 'inquiry',
-    priority: 'P3',
-  };
-  it('2.6 규칙에서 taskId 대신 path', () => {
-    const out = requireMailVocCreateInput(ok);
-    expect(out).toEqual(ok);
-    expect((out as unknown as Record<string, unknown>).taskId).toBeUndefined();
-    expect(() => requireMailVocCreateInput({ ...ok, path: undefined })).toThrow();
-    expect(() => requireMailVocCreateInput({ ...ok, priority: 'P9' })).toThrow();
-    expect(() => requireMailVocCreateInput({ ...ok, title: ' ' })).toThrow('제목');
-    expect(requireMailVocCreateInput({ ...ok, assigneeId: 3 }).assigneeId).toBe(3);
   });
 });
 

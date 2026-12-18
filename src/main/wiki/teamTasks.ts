@@ -97,7 +97,7 @@ export interface TeamReadOptions {
   /** 오늘(YYYY-MM-DD, 로컬) */
   today: string;
   holidays: readonly Holiday[];
-  /** 나의 이름들(설정 이름 또는 VOC 이름 + 다른 표기) */
+  /** 나의 이름들(설정 이름 + 다른 표기) */
   names: readonly string[];
 }
 

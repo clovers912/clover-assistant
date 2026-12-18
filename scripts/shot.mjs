@@ -1,30 +1,22 @@
 #!/usr/bin/env node
-// 빌드된 앱(.vite/build)을 띄워 사이드바·풀스크린(항목 선택)·처리 결과 입력·반영 대기·회신 작성·VOC 화면 스크린샷을 저장하고 끝낸다.
+// 빌드된 앱(.vite/build)을 띄워 사이드바·풀스크린(항목 선택)·처리 결과 입력·반영 대기·회신 작성·메일함 화면 스크린샷을 저장하고 끝낸다.
 //
 //   node scripts/shot.mjs [--wiki <위키 경로>] [--today YYYY-MM-DD] [--out <폴더>]
-//                         [--views sidebar,full,form,queue,reply,voc,voc-task,voc-login,mailbox,mailbox-reply,mailbox-voc,mail-wiki,search,changes,changes-team,settings,calendar]
+//                         [--views sidebar,full,form,queue,reply,mailbox,mailbox-reply,mail-wiki,search,changes,changes-team,settings,calendar]
 //                         [--task <taskId|제목 일부>] [--sample-queue] [--sample-mail] [--sample-changes] [--sample-settings] [--team]
-//                         [--voc-mode ok|login|expired|offline|slow|fail-write]
 //
 // --wiki  기본값 test/fixtures/wiki(테스트 사본). 테스트 사본(그 안의 폴더 포함)이면 임시 폴더에 복사해 그 복사본을 띄운다 —
 //         원본은 어떤 경우에도 바뀌지 않는다(끝나면 복사본을 지운다). 실제 위키를 줘도 shot 은 저장·[위키에 반영]·[보내기]를
 //         누르지 않으므로 앱은 읽기만 한다(2단계 앱은 사람이 저장할 때만 쓴다). 대기열·실행 기록은 임시 폴더에 두고, claude 는 가짜로 막아 둔다.
 // --today 기본값 없음(실제 오늘). 테스트 사본 정답표는 2026-09-23 기준.
-// --out   기본값 test-results/shots. 화면마다 <화면>.png(sidebar·full·form·queue·reply·voc·voc-task·voc-login)를 쓴다. reply 는 작성 칸 아래쪽
-//         (원문 인용·보내는 사람·서명 펼침·[보내고 저장])을 reply-send.png 로, voc·voc-task 는 상세 아래쪽 동작
-//         (담당·일정 바꾸기 / 답변·상태)을 voc-actions.png·voc-task-actions.png 로 한 장씩 더 쓴다. voc 는 나의 칸 티켓의
-//         첨부·작업시간(V4 — 읽기만)을 voc-work.png, 해결·고객 메일 버튼을 voc-finish.png 로도 찍는다.
-// --views 찍을 화면(쉼표로 구분, 기본 voc-login 밖 전부). sidebar = 사이드바(맨 아래 상태 줄 포함), full = 풀스크린 상세(위쪽),
+// --out   기본값 test-results/shots. 화면마다 <화면>.png(sidebar·full·form·queue·reply …)를 쓴다. reply 는 작성 칸 아래쪽
+//         (원문 인용·보내는 사람·서명 펼침·[보내고 저장])을 reply-send.png 로 한 장 더 쓴다.
+// --views 찍을 화면(쉼표로 구분, 기본 목록은 아래). sidebar = 사이드바(맨 아래 상태 줄 포함), full = 풀스크린 상세(위쪽),
 //         form = 상세를 '처리 결과 입력'까지 내린 것, queue = 풀스크린 '반영 대기' 화면,
 //         reply = 메일 할 일의 '회신 메일 보내기'를 켜고 가짜 초안을 만든 작성 칸(2.5단계). 보내기는 누르지 않는다.
-//         voc = 풀스크린 'VOC' 화면(2.6단계)에서 미배정 칸을 고르고 첫 티켓 상세를 연 것. 쓰기 버튼은 누르지 않는다.
-//         voc-task = 내 담당 VOC 할 일 상세의 'VOC 처리'(답변·상태). 답변은 넣지도 보내지도 않는다.
-//         voc-login = 로그인 필요 상태의 VOC 화면에서 로그인 대화상자(명세 §13)를 연 것(기본 목록에는 없다 — 따로 고른다).
-//         임시 데이터 폴더의 VOC 설정에 가짜 아이디(hong)를 기억해 둔 채 띄워 '아이디 기억' 모습을 찍는다. 비밀번호는 넣지 않고
-//         [로그인]도 누르지 않는다. --voc-mode 를 주지 않으면 이 화면을 고를 때 가짜 voc-cli 는 login 동작이다.
 //         mailbox = 풀스크린 「메일」(2.10단계) 목록 + 한결케미칼 스레드 읽기. mailbox-reply = 메일함 회신 화면(대륙물산 메일 —
-//         핵심 칸을 채우고 가짜 초안을 만든 뒤, 보내지 않는다). mailbox-voc = 메일함 VOC 등록 화면(가짜 voc-cli — 등록은 누르지 않는다).
-//         mailbox-reply·mailbox-voc 는 기본 목록에 없다(고를 때만). 메일을 읽으면 읽음 표시가 임시 데이터 폴더(mail-state.json)에만 남는다.
+//         핵심 칸을 채우고 가짜 초안을 만든 뒤, 보내지 않는다).
+//         mailbox-reply 는 기본 목록에 없다(고를 때만). 메일을 읽으면 읽음 표시가 임시 데이터 폴더(mail-state.json)에만 남는다.
 // --task  풀스크린에서 열 항목(ID 또는 제목 일부). 기본은 사이드바의 첫 항목. reply 는 이 항목이 메일 할 일이면 그것,
 //         아니면 원본 메일이 있는 첫 할 일을 연다.
 // --sample-queue  임시 데이터 폴더에 표본 대기열(queue.json)·실행 기록(reflect-history.json)을 넣고 띄운다.
@@ -40,7 +32,7 @@
 // --team  임시 NAS·사본 폴더에 test/fixtures/team-wiki 를 복사해 팀 위키 동기화를 켜고 띄운다(e2e 하네스와 같은 방식 — 실제 NAS 를 쓰지 않는다).
 // 달력(포크): calendar = 가짜 iCal 서버(127.0.0.1, test/fixtures/fake-ics-server.mjs)를 띄워 임시 데이터 폴더에 두 주소를 넣고(사이드바 「다가오는 일정」도
 //         그 일정으로 찍힌다) 풀스크린 「달력」을 calendar.png 로 찍는다. 기본 목록에는 없다(--views calendar). 「+N」 은 눌러 그날 목록을 편 채 찍는다.
-// 설정(2.13단계 §F-5): settings = 풀스크린 「설정」의 칸마다 settings-<칸>.png(check·wiki·mailIn·mailOut·ai·voc·info). 기본 목록에는 없다(--views settings).
+// 설정(2.13단계 §F-5): settings = 풀스크린 「설정」의 칸마다 settings-<칸>.png(check·wiki·mailIn·mailOut·ai·info). 기본 목록에는 없다(--views settings).
 //         [저장]은 누르지 않는다. 회신 계정(SMTP)은 아래의 가짜 SMTP 환경 변수로 정해져 메일 보내기 칸은 「환경 변수로 정해짐」 잠금으로 보인다.
 // --sample-settings  임시 팀 설정 파일(WIKI_RADAR_TEAM_SETTINGS — 서버는 모두 127.0.0.1, 가짜 값)과 임시 데이터 폴더의 내 값 일부(app-settings.json)를
 //         넣고, 127.0.0.1 의 가짜 POP3·가짜 로컬 LLM(test/fixtures/fake-*-server.mjs)을 띄워 메일 받기·AI 칸은 [연결 시험] 결과까지 찍는다
@@ -48,9 +40,6 @@
 //
 // 메일: 물려받은 SMTP 설정(WIKI_RADAR_SMTP_*)은 지우고 127.0.0.1 의 가짜 SMTP 서버(끝나면 닫는다)를 계정으로 준다 —
 // 회신 칸이 '계정 준비' 상태로 보이고, 실제 메일 계정·서버는 읽지도 부르지도 않는다. 시험 가드(WIKI_RADAR_TEST_MODE=1)도 켠다.
-// VOC: voc-cli 는 언제나 가짜(test/fixtures/fake-voc-cli.mjs, 자료는 test/fixtures/voc 의 임시 복사본 — 끝나면 지운다).
-// 물려받은 WIKI_RADAR_VOC_*·FAKE_VOC_* 는 지운다 — 실제 voc-cli(jar)·운영 VOC 는 부르지 않는다(시험 가드도 .mjs 가 아니면 막는다).
-// --voc-mode 는 가짜의 동작(기본 ok). 띄운 뒤 VOC 를 한 번 받아 두고 찍는다 — 사이드바·목록에 내 담당 VOC 할 일이 섞여 보인다.
 //
 // 패키징된 exe 는 fuse 때문에 Playwright 가 붙지 못하므로 `electron .` 으로 띄운다. 먼저 `npm run package`.
 import { createHash } from 'node:crypto';
@@ -67,10 +56,6 @@ const { SMTPServer } = smtpServer;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD_MAIN = path.join(ROOT, '.vite', 'build', 'main.js');
 const FIXTURE_WIKI = path.join(ROOT, 'test', 'fixtures', 'wiki');
-/** 가짜 voc-cli 와 그 자료(test/e2e/app.ts 와 같다) */
-const FAKE_VOC_CLI = path.join(ROOT, 'test', 'fixtures', 'fake-voc-cli.mjs');
-const FIXTURE_VOC = path.join(ROOT, 'test', 'fixtures', 'voc');
-const VOC_MODES = ['ok', 'login', 'expired', 'offline', 'slow', 'fail-write'];
 const BUCKETS = ['overdue', 'thisWeek', 'chased', 'stale', 'other'];
 const VIEWS = [
   'sidebar',
@@ -78,12 +63,8 @@ const VIEWS = [
   'form',
   'queue',
   'reply',
-  'voc',
-  'voc-task',
-  'voc-login',
   'mailbox',
   'mailbox-reply',
-  'mailbox-voc',
   'mail-wiki',
   'search',
   'changes',
@@ -91,10 +72,10 @@ const VIEWS = [
   'settings',
   'calendar',
 ];
-/** 기본으로 찍는 화면(voc-login 은 로그인 필요 상태가 따로 있어야 해서, 메일함 회신·VOC 등록은 고를 때만, 팀 변경은 --team 일 때만) */
-const DEFAULT_VIEWS = VIEWS.filter((v) => !['voc-login', 'mailbox-reply', 'mailbox-voc', 'mail-wiki', 'changes-team', 'settings', 'calendar'].includes(v));
+/** 기본으로 찍는 화면(메일함 회신은 고를 때만, 팀 변경은 --team 일 때만) */
+const DEFAULT_VIEWS = VIEWS.filter((v) => !['mailbox-reply', 'mail-wiki', 'changes-team', 'settings', 'calendar'].includes(v));
 /** settings 화면에서 찍을 칸(순서대로) */
-const SETTINGS_SHOTS = ['check', 'wiki', 'calendar', 'dashboard', 'mailIn', 'mailOut', 'ai', 'voc', 'info'];
+const SETTINGS_SHOTS = ['check', 'wiki', 'calendar', 'dashboard', 'mailIn', 'mailOut', 'ai', 'info'];
 /** --sample-settings 의 가짜 POP3 비밀번호(가짜 서버 안에서만 쓴다 — 저장하지 않는다) */
 const SAMPLE_POP3_PASS = 'shot-pop3-pass';
 /** 팀 위키 시험 사본(test/e2e/app.ts 와 같다) — --team 은 이것을 임시 NAS 폴더에 복사한다 */
@@ -111,8 +92,6 @@ const SAMPLE_REPLY_NEEDED_ID = 'dr-1@daeryuk.example';
 const SAMPLE_MAIL_THREAD = '통영공장 CMS 인벤토리';
 const SAMPLE_MAIL_REPLY = '자재 단가 문의';
 const SAMPLE_MAIL_NOTE = '단가표는 다음 주 화요일에 보내 드린다';
-/** 로그인 화면에서 기억해 둔 것으로 보일 가짜 아이디(test/fixtures/voc/whoami.txt 와 같다) */
-const SAMPLE_LOGIN_ID = 'hong';
 /** 가짜 SMTP 계정(test/e2e/app.ts 와 같다). 사용자 이름이 보내는 주소가 된다 */
 const FAKE_SMTP_USER = 'radar@example.com';
 const FAKE_SMTP_PASS = 'secret';
@@ -121,21 +100,19 @@ const SAMPLE_NOTE = '9/22 집계 배치 재실행으로 8월분 사용량 반영
 const WATCHDOG_MS = 120_000;
 
 const USAGE = `쓰기: node scripts/shot.mjs [--wiki <위키 경로>] [--today YYYY-MM-DD] [--out <폴더>]
-                          [--views sidebar,full,form,queue,reply,voc,voc-task,voc-login,mailbox,mailbox-reply,mailbox-voc,mail-wiki,search,changes,changes-team,settings,calendar]
+                          [--views sidebar,full,form,queue,reply,mailbox,mailbox-reply,mail-wiki,search,changes,changes-team,settings,calendar]
                           [--task <taskId|제목 일부>] [--sample-queue] [--sample-mail] [--sample-changes] [--sample-settings] [--team]
-                          [--voc-mode ok|login|expired|offline|slow|fail-write]
   --wiki          읽을 위키 (기본 test/fixtures/wiki)
   --today         오늘로 칠 날짜 (기본 실제 오늘)
   --out           스크린샷 폴더 (기본 test-results/shots)
-  --views         찍을 화면 (기본 sidebar,full,form,queue,reply,voc,voc-task,mailbox,search,changes — voc-login·mailbox-reply·mailbox-voc·settings·calendar 는
+  --views         찍을 화면 (기본 sidebar,full,form,queue,reply,mailbox,search,changes — mailbox-reply·mail-wiki·settings·calendar 는
                   고를 때만, changes-team 은 --team 일 때)
   --task          풀스크린에서 열 항목 ID 또는 제목 일부 (기본 사이드바 첫 항목)
   --sample-queue  임시 데이터 폴더에 표본 대기열·실행 기록을 넣는다 (위키에는 쓰지 않음)
   --sample-mail   임시 데이터 폴더에 표본 메일 상태(기준선·회신 필요 1통)를 넣는다 (raw/mail 에는 쓰지 않음)
   --sample-changes 임시 데이터 폴더에 표본 위키 읽음 기록·변경 기준 내용을 넣는다 (위키에는 쓰지 않음 — 앱이 두 번 뜬다)
   --sample-settings 임시 팀 설정 파일·내 값 일부 + 가짜 POP3·로컬 LLM(127.0.0.1)으로 설정 칸의 연결 시험까지 찍는다(--views settings 와 함께)
-  --team          임시 NAS·사본 폴더에 팀 위키 시험 사본을 복사해 팀 위키 동기화를 켜고 띄운다 (실제 NAS 는 쓰지 않음)
-  --voc-mode      가짜 voc-cli 의 동작 (기본 ok, voc-login 을 고르면 login — 실제 voc-cli 는 부르지 않는다)`;
+  --team          임시 NAS·사본 폴더에 팀 위키 시험 사본을 복사해 팀 위키 동기화를 켜고 띄운다 (실제 NAS 는 쓰지 않음)`;
 
 function fail(message) {
   console.error(`shot: ${message}`);
@@ -155,7 +132,6 @@ function parseArgs(argv) {
     sampleChanges: false,
     sampleSettings: false,
     team: false,
-    vocMode: undefined,
   };
   let viewsGiven = false;
   for (let i = 0; i < argv.length; i++) {
@@ -194,17 +170,12 @@ function parseArgs(argv) {
     else if (key === '--sample-changes') opts.sampleChanges = true;
     else if (key === '--sample-settings') opts.sampleSettings = true;
     else if (key === '--team') opts.team = true;
-    else if (key === '--voc-mode') {
-      opts.vocMode = take();
-      if (!VOC_MODES.includes(opts.vocMode)) fail(`--voc-mode 는 ${VOC_MODES.join('·')} 중에서 고릅니다: ${opts.vocMode}`);
-    } else fail(`모르는 인자: ${key}\n${USAGE}`);
+    else fail(`모르는 인자: ${key}\n${USAGE}`);
   }
   // --team 이면 팀 변경 화면도 기본으로 찍는다. 팀 없이 changes-team 을 고르면 찍을 수 없다
   if (opts.team && !viewsGiven) opts.views = VIEWS.filter((v) => opts.views.includes(v) || v === 'changes-team');
   if (!opts.team && opts.views.includes('changes-team')) fail('changes-team 은 --team 과 함께 씁니다');
   if (opts.sampleSettings && !opts.views.includes('settings')) fail('--sample-settings 는 --views settings 와 함께 씁니다');
-  // voc-login 은 로그인 필요 상태의 화면이다 — 동작을 주지 않았으면 가짜 voc-cli 를 login 으로
-  opts.vocMode ??= opts.views.includes('voc-login') ? 'login' : 'ok';
   if (!fs.existsSync(opts.wiki) || !fs.statSync(opts.wiki).isDirectory()) fail(`위키 폴더가 없습니다: ${opts.wiki}`);
   if (opts.today !== undefined && !isValidDate(opts.today)) fail(`--today 는 YYYY-MM-DD 여야 합니다: ${opts.today}`);
   if (opts.tarot !== undefined && !(Number.isInteger(opts.tarot) && opts.tarot >= 0 && opts.tarot <= 21)) fail('--tarot 는 0~21 이어야 합니다');
@@ -549,28 +520,6 @@ async function shootMailboxReply(full, opts, written) {
   return { draft };
 }
 
-/** mailbox-voc 화면: 대륙물산 메일 [VOC로 등록] 작성 칸. 등록은 누르지 않는다 */
-async function shootMailboxVoc(full, opts, written) {
-  const view = await openMailbox(full);
-  if (!view) return undefined;
-  await pickMailThread(full, SAMPLE_MAIL_REPLY);
-  const btn = full.getByTestId('btn-mail-voc');
-  if (!(await btn.count()) || !(await btn.isEnabled())) {
-    const why = (await btn.getAttribute('data-blocked-reason').catch(() => null)) ?? '버튼 없음';
-    console.warn(`shot: [VOC로 등록]을 누를 수 없어 mailbox-voc.png 를 찍지 않았습니다(${why})`);
-    return undefined;
-  }
-  await btn.click();
-  await full.getByTestId('mail-voc-view').waitFor({ state: 'visible', timeout: 15_000 });
-  await full.getByTestId('voc-create-title').waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
-  await settle(full);
-  const p = path.join(opts.out, 'mailbox-voc.png');
-  await full.screenshot({ path: p });
-  written.push(['메일함 VOC 등록', p]);
-  await full.getByTestId('btn-mail-back').first().click().catch(() => undefined);
-  return { ok: true };
-}
-
 // ── 위키 검색·변경(3a단계 §14-4) ──
 
 /**
@@ -903,218 +852,6 @@ async function shootReply(full, opts, written) {
   return { id: task.id, title: task.title, ready, draft };
 }
 
-/**
- * 가짜 voc-cli 자료의 임시 복사본과 호출 기록 자리(test/e2e/app.ts 와 같은 모양). remove 는 폴더를 지운다.
- * 자료가 아직 없으면 빈 폴더 — 앱은 그래도 가짜만 부른다.
- */
-function prepareFakeVoc() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wiki-radar-shot-voc-'));
-  const state = path.join(root, 'state');
-  if (fs.existsSync(FIXTURE_VOC)) fs.cpSync(FIXTURE_VOC, state, { recursive: true });
-  else fs.mkdirSync(state, { recursive: true });
-  return {
-    state,
-    log: path.join(root, 'calls.jsonl'),
-    remove: () => {
-      try {
-        fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-      } catch {
-        // 임시 폴더라 남아도 괜찮다
-      }
-    },
-  };
-}
-
-/**
- * VOC 를 한 번 받아 둔다(시작 5초 뒤 첫 받기를 기다리지 않는다) — 사이드바·목록에 VOC 합계·내 담당 VOC 할 일이 들어간 뒤 찍으려고.
- * 보드 상태를 돌려준다. VOC 가 없는 빌드면 undefined.
- */
-async function primeVoc(page) {
-  const state = await page
-    .evaluate(async () => {
-      if (typeof window.radar.refreshVoc !== 'function') return undefined;
-      const board = await window.radar.refreshVoc();
-      return board.state;
-    })
-    .catch((err) => {
-      console.warn(`shot: VOC 를 받지 못했습니다(${err instanceof Error ? err.message : String(err)})`);
-      return undefined;
-    });
-  // 보드 뒤에 오는 스냅샷 방송(내 담당 VOC 할 일 교체)을 기다린다
-  if (state) await page.waitForTimeout(500);
-  return state;
-}
-
-/**
- * voc 화면: 풀스크린 'VOC' 에서 미배정 칸(없으면 첫 칸)을 고르고 첫 티켓 상세를 연다. 쓰기 버튼·[VOC 에서 열기]는 누르지 않는다.
- * 찍었으면 요약을, 못 찍었으면 undefined.
- */
-async function shootVoc(full, opts, written) {
-  const nav = full.getByTestId('nav-voc');
-  if (!(await nav.count())) {
-    console.warn('shot: 내비에 VOC 가 없어 voc.png 를 찍지 않았습니다(2.6단계 화면이 없는 빌드)');
-    return undefined;
-  }
-  await nav.first().click();
-  const view = full.getByTestId('voc-view');
-  await view.waitFor({ state: 'visible', timeout: 15_000 });
-  const refresh = full.getByTestId('btn-voc-refresh');
-  if ((await refresh.count()) && (await refresh.first().isEnabled())) await refresh.first().click();
-  await full
-    .locator('[data-testid="voc-view"]:not([data-state="loading"])')
-    .waitFor({ state: 'visible', timeout: 30_000 })
-    .catch(() => undefined);
-  const lanes = full.getByTestId('voc-lane');
-  const lane = full.locator('[data-testid="voc-lane"][data-lane="unassigned"]');
-  if (await lane.count()) await lane.first().click();
-  else if (await lanes.count()) await lanes.first().click();
-  let number;
-  const ticket = full.getByTestId('voc-ticket');
-  if (await ticket.count()) {
-    await ticket.first().click();
-    const detail = full.getByTestId('voc-detail');
-    await detail.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
-    number = (await detail.getAttribute('data-ticket-id').catch(() => null)) ?? undefined;
-  }
-  await settle(full);
-  const p = path.join(opts.out, 'voc.png');
-  await full.screenshot({ path: p });
-  written.push(['VOC', p]);
-  // 아래쪽(담당·일정 바꾸기 — 누르지 않는다)도 한 장: voc-actions.png
-  const assign = full.getByTestId('btn-voc-assign');
-  if (await assign.count()) {
-    await assign.first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await settle(full);
-    const pa = path.join(opts.out, 'voc-actions.png');
-    await full.screenshot({ path: pa });
-    written.push(['VOC 동작', pa]);
-  }
-  // V4(명세 §14): 나의 칸 첫 티켓의 첨부·작업시간(읽기만 — [첨부 보기]·[작업시간 보기]·이미지 [보기], 쓰기 버튼은 누르지 않는다).
-  // 첨부는 임시 데이터 폴더(WIKI_RADAR_DATA)에 받는다 → voc-work.png
-  const mine = full.locator('[data-testid="voc-lane"][data-lane^="user:"]').first();
-  const filesBtn = full.getByTestId('btn-voc-attachments');
-  if ((await mine.count()) && (await filesBtn.count())) {
-    await mine.click();
-    // 첨부가 있는 티켓(가짜 자료 1004)을 먼저, 없으면 첫 티켓
-    const withFiles = full.locator('[data-testid="voc-ticket"][data-ticket-id="1004"]');
-    if (await withFiles.count()) await withFiles.click();
-    else if (await ticket.count()) await ticket.first().click();
-    await full.getByTestId('btn-voc-attachments').click();
-    await full.getByTestId('voc-attachments').waitFor({ state: 'visible', timeout: 30_000 }).catch(() => undefined);
-    await full.getByTestId('btn-voc-worklogs').click();
-    await full.getByTestId('voc-worklogs').waitFor({ state: 'visible', timeout: 30_000 }).catch(() => undefined);
-    const view1 = full.getByTestId('btn-voc-file-view');
-    if (await view1.count()) {
-      await view1.first().click();
-      await full.getByTestId('voc-file-preview').first().waitFor({ state: 'visible', timeout: 30_000 }).catch(() => undefined);
-    }
-    await full.getByTestId('btn-voc-attachments').evaluate((el) => el.scrollIntoView({ block: 'start' }));
-    await settle(full);
-    const pw = path.join(opts.out, 'voc-work.png');
-    await full.screenshot({ path: pw });
-    written.push(['VOC 첨부·작업시간', pw]);
-    await full.getByTestId('btn-voc-resolve').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await settle(full);
-    const pf = path.join(opts.out, 'voc-finish.png');
-    await full.screenshot({ path: pf });
-    written.push(['VOC 해결·메일', pf]);
-    // 대화상자 두 개(여는 것은 읽기뿐 — [실행]은 누르지 않고 [취소]로 닫는다): voc-resolve.png · voc-email.png
-    for (const [button, name, label, ready] of [
-      ['btn-voc-resolve', 'voc-resolve.png', 'VOC 해결 대화상자', 'voc-resolve-worklogs'],
-      ['btn-voc-email', 'voc-email.png', 'VOC 고객 메일 대화상자', 'voc-email-logs'],
-    ]) {
-      const b = full.getByTestId(button);
-      if (!(await b.count()) || !(await b.isEnabled())) continue;
-      await b.click();
-      const dialog = full.getByTestId('voc-confirm');
-      await dialog.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
-      await full
-        .locator(`[data-testid="${ready}"]:not([data-count=""])`)
-        .waitFor({ state: 'visible', timeout: 30_000 })
-        .catch(() => undefined);
-      await settle(full);
-      const pd = path.join(opts.out, name);
-      await full.screenshot({ path: pd });
-      written.push([label, pd]);
-      await full.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
-    }
-  }
-  return {
-    state: (await view.getAttribute('data-state')) ?? '(모름)',
-    lanes: await lanes.count(),
-    unassigned: (await lane.first().getAttribute('data-count').catch(() => null)) ?? '-',
-    ticketId: number,
-  };
-}
-
-/**
- * voc-task 화면: 내 담당 VOC 할 일(source 'voc')을 풀스크린에서 열고 'VOC 처리'가 보이게 내려 찍는다.
- * 답변 칸에는 아무것도 넣지 않고 누르지도 않는다. 찍었으면 요약을, 못 찍었으면 undefined.
- */
-async function shootVocTask(full, opts, written) {
-  const task = await full
-    .evaluate(async () => {
-      const snap = await window.radar.getSnapshot();
-      const t = snap.tasks.find((x) => x.source === 'voc');
-      return t ? { id: t.id, title: t.title, bucket: t.bucket, number: t.voc?.number } : null;
-    })
-    .catch(() => null);
-  if (!task) {
-    console.warn('shot: 내 담당 VOC 할 일이 없어 voc-task.png 를 찍지 않았습니다(VOC 를 받지 못했거나 나의 칸이 비었음)');
-    return undefined;
-  }
-  await full.evaluate((id) => window.radar.setMode('full', id), task.id);
-  const detail = full.locator(`[data-testid="detail"][data-task-id="${task.id}"]`);
-  await detail.waitFor({ state: 'visible', timeout: 15_000 });
-  const panel = detail.getByTestId('voc-task-panel');
-  // 'VOC 처리' 제목이 화면 위에서 시작하도록 내린다
-  if (await panel.count()) await panel.first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  else console.warn('shot: 상세에 VOC 처리가 없습니다(2.6단계 화면이 없는 빌드) — 상세 위쪽만 찍습니다');
-  await settle(full);
-  const p = path.join(opts.out, 'voc-task.png');
-  await full.screenshot({ path: p });
-  written.push(['내 담당 VOC 할 일', p]);
-  // 아래쪽(답변 달기·상태·VOC 웹 안내 — 넣지도 누르지도 않는다)도 한 장: voc-task-actions.png
-  const status = detail.getByTestId('btn-voc-status');
-  if (await status.count()) {
-    await status.first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await settle(full);
-    const pa = path.join(opts.out, 'voc-task-actions.png');
-    await full.screenshot({ path: pa });
-    written.push(['내 담당 VOC 할 일(처리)', pa]);
-  }
-  return task;
-}
-
-/**
- * voc-login 화면: 풀스크린 VOC 화면을 열고 로그인 대화상자를 띄운다(사이드바 'VOC 로그인 필요'와 같은 요청 view:voc-login).
- * 비밀번호는 넣지 않고 [로그인]도 누르지 않는다. 찍었으면 요약을, 못 찍었으면 undefined.
- */
-async function shootVocLogin(full, opts, written) {
-  if (!(await full.getByTestId('nav-voc').count())) {
-    console.warn('shot: 내비에 VOC 가 없어 voc-login.png 를 찍지 않았습니다(2.6단계 화면이 없는 빌드)');
-    return undefined;
-  }
-  await full.evaluate(() => window.radar.setMode('full', 'view:voc-login'));
-  const dialog = full.getByTestId('voc-login');
-  try {
-    await dialog.waitFor({ state: 'visible', timeout: 15_000 });
-  } catch {
-    console.warn('shot: 로그인 대화상자가 뜨지 않아 voc-login.png 를 찍지 않았습니다(앱 안 로그인이 없는 빌드)');
-    return undefined;
-  }
-  const state = (await full.getByTestId('voc-view').getAttribute('data-state').catch(() => null)) ?? '(모름)';
-  if (state !== 'login') console.warn(`shot: VOC 보드가 로그인 필요 상태가 아닙니다(${state}) — --voc-mode login 으로 찍으세요`);
-  await settle(full);
-  const p = path.join(opts.out, 'voc-login.png');
-  await full.screenshot({ path: p });
-  written.push(['VOC 로그인', p]);
-  const id = await dialog.getByTestId('voc-login-id').inputValue().catch(() => '');
-  const focused = await full.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '(없음)');
-  return { state, id, focused };
-}
-
 async function textOfFirst(page, testId) {
   const el = page.getByTestId(testId);
   return (await el.count()) ? (await el.first().innerText()).replace(/\s+/g, ' ').trim() : undefined;
@@ -1304,15 +1041,6 @@ async function main() {
   env.WIKI_RADAR_SMTP_SECURE = '0';
   env.WIKI_RADAR_SMTP_USER = FAKE_SMTP_USER;
   env.WIKI_RADAR_SMTP_PASS = FAKE_SMTP_PASS;
-  // 2.6단계 VOC: voc-cli 는 언제나 가짜. 물려받은 WIKI_RADAR_VOC_*·FAKE_VOC_* 는 지우고 덮어쓴다(실제 jar 로 새지 않게)
-  for (const key of Object.keys(env)) {
-    if (/^(WIKI_RADAR_VOC_|FAKE_VOC_)/i.test(key)) delete env[key];
-  }
-  const voc = prepareFakeVoc();
-  env.WIKI_RADAR_VOC_CLI = FAKE_VOC_CLI;
-  env.FAKE_VOC_STATE = voc.state;
-  env.FAKE_VOC_LOG = voc.log;
-  env.FAKE_VOC_MODE = opts.vocMode;
   // 2.13단계: 물려받은 POP3·로컬 LLM·키·팀 설정·업데이트 주소는 지운다(개발 PC 의 실제 값이 사진에 섞이지 않게)
   for (const key of Object.keys(env)) {
     if (/^(WIKI_RADAR_POP3_|WIKI_RADAR_LLM_|WIKI_RADAR_TEAM_SETTINGS$|WIKI_RADAR_UPDATE_URL$|SERVER_LLM_API_KEY$)/i.test(key)) delete env[key];
@@ -1332,7 +1060,6 @@ async function main() {
   // --today 만 주면 메일 기준선도 그날에 맞춘다(실제 시각 − 72시간이면 그날 메일이 모두 읽음으로 보여 사이드바 메일 블록이 늘 비어 보인다).
   // 기준선만 넣는다(표시 없음). raw/mail 에는 쓰지 않는다
   else if (opts.today) writeSampleMailState(userDataDir, opts.today, { replyNeeded: false });
-  // voc-login: 로그인 대화상자가 '아이디 기억'으로 채운 모습이 보이게 임시 데이터 폴더의 VOC 설정에 가짜 아이디만 둔다(비밀번호는 없다)
   // 3a단계: 팀 위키(임시 NAS·사본) · 표본 위키 변경(앱을 한 번 띄워 기준선을 만든 뒤 고친다 — 위키에는 쓰지 않는다)
   const team = opts.team ? prepareTeam(userDataDir) : null;
   let sampleChanges;
@@ -1343,10 +1070,6 @@ async function main() {
       console.warn(`shot: 표본 위키 변경을 만들지 못했습니다(${err instanceof Error ? err.message : String(err)})`);
     }
   }
-  if (wants('voc-login')) {
-    const settings = { memberIds: [], systems: [], showAllUnassigned: false, pollMinutes: 10, loginId: SAMPLE_LOGIN_ID };
-    fs.writeFileSync(path.join(userDataDir, 'voc-settings.json'), `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
-  }
 
   let app;
   try {
@@ -1354,7 +1077,6 @@ async function main() {
   } catch (err) {
     removeUserData();
     wiki.remove();
-    voc.remove();
     team?.remove();
     await smtp.close();
     await sampleSettings?.close();
@@ -1386,7 +1108,6 @@ async function main() {
       .locator('[data-testid="week-track"], [data-testid="snapshot-error"]')
       .first()
       .waitFor({ state: 'visible', timeout: 30_000 });
-    const vocState = await primeVoc(sidebar);
     const mailState = await waitMailboxIndexed(sidebar);
     // 위키 색인(「변경 N」)이 끝난 뒤 찍는다
     const wikiState = await waitWikiIndexed(sidebar, !!team);
@@ -1405,7 +1126,6 @@ async function main() {
     const errorText = await textOfFirst(sidebar, 'snapshot-error');
     const queueLineText = await textOfFirst(sidebar, 'sidebar-queue');
     const staleText = await textOfFirst(sidebar, 'bucket-stale');
-    const vocLineText = await textOfFirst(sidebar, 'sidebar-voc');
     const mailBlockText = await textOfFirst(sidebar, 'sidebar-mail');
     const changesLineText = await textOfFirst(sidebar, 'sidebar-changes');
 
@@ -1413,18 +1133,14 @@ async function main() {
     let selected;
     let counts = {};
     let replyInfo;
-    let vocInfo;
-    let vocTaskInfo;
-    let vocLoginInfo;
     let mailboxInfo;
     let mailboxReplyInfo;
-    let mailboxVocInfo;
     let changesInfo;
     let changesTeamInfo;
     let searchInfo;
     let settingsInfo;
     let calendarInfo;
-    const fullViews = ['full', 'form', 'queue', 'reply', 'voc', 'voc-task', 'voc-login', 'mailbox', 'mailbox-reply', 'mailbox-voc', 'mail-wiki', 'search', 'changes', 'changes-team', 'settings', 'calendar'];
+    const fullViews = ['full', 'form', 'queue', 'reply', 'mailbox', 'mailbox-reply', 'mail-wiki', 'search', 'changes', 'changes-team', 'settings', 'calendar'];
     if (fullViews.some(wants)) {
       // 풀스크린: 고른 항목(없으면 첫 항목)을 눌러 연다(항목이 없으면 풀스크린 전환 버튼)
       const describeRow = async (row) => ({
@@ -1511,16 +1227,12 @@ async function main() {
       }
 
       if (wants('reply')) replyInfo = await shootReply(full, opts, written);
-      if (wants('voc')) vocInfo = await shootVoc(full, opts, written);
-      if (wants('voc-task')) vocTaskInfo = await shootVocTask(full, opts, written);
-      if (wants('voc-login')) vocLoginInfo = await shootVocLogin(full, opts, written);
       if (wants('mailbox')) mailboxInfo = await shootMailbox(full, opts, written);
       if (wants('mailbox-reply')) mailboxReplyInfo = await shootMailboxReply(full, opts, written);
       if (wants('mail-wiki')) {
         const info = await shootMailWiki(full, opts, written);
         if (info) console.log(`메일 → 위키 폼: 버튼 상태 ${info.state}`);
       }
-      if (wants('mailbox-voc')) mailboxVocInfo = await shootMailboxVoc(full, opts, written);
       // 변경을 먼저 찍는다(검색 미리보기가 1초 넘게 열리면 그 문서는 읽음이 된다)
       if (wants('changes')) changesInfo = await shootChanges(full, opts, written, 'personal');
       if (wants('changes-team')) changesTeamInfo = await shootChanges(full, opts, written, 'team');
@@ -1535,20 +1247,10 @@ async function main() {
     if (detailTitle) console.log(`선택: ${detailTitle}`);
     if (selected) console.log(`선택 항목: ${selected.id} [${selected.bucket}]`);
     if (replyInfo) console.log(`회신 항목: ${replyInfo.title} (${replyInfo.id}) · 계정 준비 ${replyInfo.ready} · 초안 ${replyInfo.draft}`);
-    console.log(`VOC: 가짜 voc-cli(${opts.vocMode}) · 보드 ${vocState ?? '(받지 못함)'}`);
-    if (vocInfo) {
-      console.log(
-        `VOC 화면: ${vocInfo.state} · 칸 ${vocInfo.lanes} · 미배정 ${vocInfo.unassigned}${vocInfo.ticketId ? ` · 상세 티켓 id ${vocInfo.ticketId}` : ''}`,
-      );
-    }
-    if (vocTaskInfo) console.log(`VOC 할 일: ${vocTaskInfo.title} (${vocTaskInfo.id}${vocTaskInfo.number ? ` · ${vocTaskInfo.number}` : ''}) [${vocTaskInfo.bucket}]`);
-    if (vocLoginInfo) console.log(`VOC 로그인: 보드 ${vocLoginInfo.state} · 아이디 칸 '${vocLoginInfo.id}' · 초점 ${vocLoginInfo.focused}`);
-    if (vocLineText) console.log(`사이드바 VOC: ${vocLineText}`);
     if (mailBlockText) console.log(`사이드바 메일: ${mailBlockText}`);
     else if (mailState) console.log(`사이드바 메일: (블록 없음 — 메일함 ${mailState})`);
     if (mailboxInfo) console.log(`메일함: ${mailboxInfo.state} · 스레드 ${mailboxInfo.rows}줄 · 미확인 ${mailboxInfo.unread} · 고른 스레드 ${mailboxInfo.threadId ?? '-'}`);
     if (mailboxReplyInfo) console.log(`메일함 회신: 초안 ${mailboxReplyInfo.draft}`);
-    if (mailboxVocInfo) console.log('메일함 VOC 등록: 작성 칸 열림');
     if (opts.team) console.log(`팀 위키: 임시 NAS·사본(${team?.local ?? '-'})`);
     if (opts.sampleChanges) console.log(`표본 위키 변경: ${sampleChanges ? `${sampleChanges}건` : '(넣지 못함)'}`);
     if (changesLineText) console.log(`사이드바 변경: ${changesLineText}`);
@@ -1575,7 +1277,6 @@ async function main() {
     await fakeIcs?.close();
     removeUserData();
     wiki.remove();
-    voc.remove();
     team?.remove();
   }
 }

@@ -135,8 +135,8 @@ test('(a)(b)(c)(d)(e)(i)(k) 내비·검색·안전한 미리보기·외부 링�
   await test.step('(a) 내비 「위키」 묶음·첫 실행 변경 0·사이드바 변경 0', async () => {
     const order = await full
       .locator('.fv-nav [data-testid]')
-      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((id) => /^nav-(group|search|changes$|voc$|queue$)/.test(id ?? '')));
-    expect(order).toEqual(['nav-group-incoming', 'nav-voc', 'nav-group-wiki', 'nav-search', 'nav-changes', 'nav-group-record', 'nav-queue']);
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((id) => /^nav-(group|search|changes$|queue$)/.test(id ?? '')));
+    expect(order).toEqual(['nav-group-incoming', 'nav-group-wiki', 'nav-search', 'nav-changes', 'nav-group-record', 'nav-queue']);
     await expect(full.getByTestId('nav-group-wiki')).toHaveText('위키');
     await expect(full.getByTestId('nav-changes')).toHaveAttribute('data-count', '0');
     await expect(full.getByTestId('nav-changes').locator('.nav-item-count')).toHaveClass(/is-zero/);

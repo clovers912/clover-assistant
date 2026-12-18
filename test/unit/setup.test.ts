@@ -13,7 +13,7 @@ import {
 } from '../../src/main/appSettings';
 import { FOCUS_SETUP_VIEW } from '../../src/renderer/api';
 import * as S from '../../src/renderer/lib/setup';
-import type { SetupStatus, VocBoard } from '../../src/shared/types';
+import type { SetupStatus } from '../../src/shared/types';
 import { FEATURES } from '../../src/shared/edition';
 import { MAIL_RECEIVE_OPTIONAL, MAIL_SEND_OPTIONAL } from '../../src/shared/fork';
 
@@ -101,15 +101,6 @@ const OK: SetupStatus = {
   seen: false,
 };
 
-function board(over: Partial<VocBoard>): VocBoard {
-  return {
-    state: 'ok',
-    lanes: [],
-    totals: { team: 0, unassigned: 0, slaExceeded: 0, slaWarning: 0 },
-    ...over,
-  };
-}
-
 describe('점검 줄(renderer)', () => {
   it('FOCUS_SETUP_VIEW 는 다른 초점 표시와 겹치지 않는다', () => {
     expect(FOCUS_SETUP_VIEW).toBe('view:setup');
@@ -128,39 +119,36 @@ describe('점검 줄(renderer)', () => {
   });
 
   // 공개판(src/shared/edition.ts)에서 가린 기능
-  it.skipIf(!FEATURES.voc || !FEATURES.localLlm)('모두 있으면 VOC 로그인만 본다', () => {
-    const rows = S.setupRows(OK, board({ fetchedAt: '2026-10-08T09:00:00+09:00', me: { id: 1, name: '홍길동' } }));
+  it.skipIf(!FEATURES.localLlm)('모두 있으면 문제 없음', () => {
+    const rows = S.setupRows(OK);
     expect(rows.map((r) => [r.key, r.tone, r.state])).toEqual([
       ['wiki', 'ok', '사용 가능'],
       ['claude', 'ok', '사용 가능'],
       ['mail', 'ok', '사용 가능'],
-      ['voc', 'ok', '로그인됨'],
     ]);
-    expect(rows[3].detail).toContain('홍길동');
     expect(rows.every((r) => r.effect === undefined)).toBe(true);
-    expect(S.setupProblemCount(OK, board({ fetchedAt: '2026-10-08T09:00:00+09:00' }))).toBe(0);
+    expect(S.setupProblemCount(OK)).toBe(0);
   });
 
   // 공개판(src/shared/edition.ts)에서 가린 기능
-  it.skipIf(!FEATURES.voc || !FEATURES.localLlm)('없는 것은 꺼지는 기능과 고치는 방법을 적는다', () => {
+  it.skipIf(!FEATURES.localLlm)('없는 것은 꺼지는 기능과 고치는 방법을 적는다', () => {
     const status: SetupStatus = {
       wiki: { ok: false, path: DEFAULT, source: 'default' },
       claude: { ok: false, path: 'C:\\Users\\x\\.local\\bin\\claude.exe', source: 'default' },
       mail: { ok: false, problem: '메일 계정이 없습니다' },
       seen: false,
     };
-    const rows = S.setupRows(status, board({ state: 'login' }));
+    const rows = S.setupRows(status);
     expect(rows.map((r) => [r.key, r.tone, r.state])).toEqual([
       ['wiki', 'off', '없음'],
       ['claude', 'off', '없음'],
       ['mail', 'off', '없음'],
-      ['voc', 'off', '로그인 필요'],
     ]);
     expect(rows[0].effect).toBe('할 일 · 반영 대기 · 메일 회신');
     expect(rows[0].detail).toContain('[폴더 고르기]');
     expect(rows[1].effect).toBe('위키 반영 · 회신 초안 만들기');
     expect(rows[2].detail).toBe('메일 계정이 없습니다');
-    expect(S.setupProblemCount(status, board({ state: 'login' }))).toBe(4);
+    expect(S.setupProblemCount(status)).toBe(3);
     expect(S.wikiMissing(status)).toBe(true);
     expect(S.claudeProblem(status)).toMatch(/Claude Code/);
   });
@@ -168,58 +156,45 @@ describe('점검 줄(renderer)', () => {
   // 포크: 회신은 그룹웨어에서 보낸다(src/shared/fork.ts MAIL_SEND_OPTIONAL) — 2026-12-03 「설정 옆 1」
   it.skipIf(!MAIL_SEND_OPTIONAL)('SMTP 가 없어도 고칠 문제로 세지 않는다(「쓰지 않음」)', () => {
     const status: SetupStatus = { ...OK, mail: { ok: false, problem: '메일 계정이 없습니다' } };
-    const row = S.setupRows(status, null).find((r) => r.key === 'mail');
+    const row = S.setupRows(status).find((r) => r.key === 'mail');
     expect(row && [row.tone, row.state]).toEqual(['ok', '쓰지 않음']);
-    expect(S.setupProblemCount(status, null)).toBe(0);
+    expect(S.setupProblemCount(status)).toBe(0);
   });
 
   // 포크: 메일은 수집기(IMAP)로 받는다(src/shared/fork.ts MAIL_RECEIVE_OPTIONAL) — 2026-12-07 「메일 받기 탭 점」
   it.skipIf(!MAIL_RECEIVE_OPTIONAL)('POP3 가 설정 필요여도 고칠 문제로 세지 않는다(「쓰지 않음」)', () => {
     const status = { ...OK, mailIn: { state: 'warn', text: '서버 주소가 없습니다' } } as SetupStatus;
-    const row = S.setupRows(status, null).find((r) => r.key === 'mailIn');
+    const row = S.setupRows(status).find((r) => r.key === 'mailIn');
     expect(row && [row.tone, row.state]).toEqual(['ok', '쓰지 않음']);
-    expect(S.setupProblemCount(status, null)).toBe(0);
+    expect(S.setupProblemCount(status)).toBe(0);
   });
 
   it('환경 변수로 정한 위키·claude 가 없으면 환경 변수를 고치라고 한다', () => {
-    const rows = S.setupRows(
-      { ...OK, wiki: { ok: false, path: ABS, source: 'env' }, claude: { ok: false, path: 'x.exe', source: 'env' } },
-      null,
-    );
+    const rows = S.setupRows({ ...OK, wiki: { ok: false, path: ABS, source: 'env' }, claude: { ok: false, path: 'x.exe', source: 'env' } });
     expect(rows[0].detail).toContain('WIKI_RADAR_WIKI');
     expect(rows[1].detail).toContain('WIKI_RADAR_CLAUDE');
   });
 
   it('새로 고른 폴더는 다시 시작해야 적용된다', () => {
-    const rows = S.setupRows({ ...OK, wiki: { ...OK.wiki, ok: false, pending: 'D:\\WIKI' } }, null);
+    const rows = S.setupRows({ ...OK, wiki: { ...OK.wiki, ok: false, pending: 'D:\\WIKI' } });
     expect(rows[0]).toMatchObject({ tone: 'warn', state: '다시 시작 필요' });
     expect(rows[0].detail).toContain('D:\\WIKI');
-  });
-
-  // 공개판(src/shared/edition.ts)에서 가린 기능
-  it.skipIf(!FEATURES.voc)('VOC: 받는 중·설정 필요·연결 안 됨', () => {
-    expect(S.setupRows(OK, null)[3]).toMatchObject({ tone: 'wait', state: '확인 중' });
-    expect(S.setupRows(OK, board({ state: 'loading' }))[3]).toMatchObject({ tone: 'wait' });
-    expect(S.setupRows(OK, board({ state: 'notConfigured', message: '설정하세요' }))[3]).toMatchObject({
-      tone: 'off',
-      detail: '설정하세요',
-    });
-    expect(S.setupRows(OK, board({ state: 'unavailable' }))[3]).toMatchObject({ tone: 'warn', state: '연결 안 됨' });
   });
 
   it('모르면(아직 읽지 않음) 아무것도 끄지 않는다', () => {
     expect(S.wikiMissing(null)).toBe(false);
     expect(S.claudeProblem(null)).toBeNull();
-    expect(S.setupProblemCount(null, null)).toBe(0);
+    expect(S.setupProblemCount(null)).toBe(0);
   });
 });
 
 describe('2.9단계 — app-settings.json 의 me·notify(§9)', () => {
   it('notify 는 형이 틀린 칸만 기본으로 되돌린다(전체를 버리지 않는다). 없으면 필드도 없다', () => {
     expect(parseAppSettings({ setupSeen: true })).toEqual({ setupSeen: true });
-    const s = parseAppSettings({ notify: { kinds: { vocSla: 'off', due: 'nope' }, morningTime: '09:00', workEnd: 'x', hideContent: true } });
+    // 옛 파일의 VOC 알림 종류(vocSla·vocAssign)는 읽지 않는다
+    const s = parseAppSettings({ notify: { kinds: { vocSla: 'off', due: 'nope', morning: 'inbox' }, morningTime: '09:00', workEnd: 'x', hideContent: true } });
     expect(s.notify).toEqual({
-      kinds: { due: 'toast', vocSla: 'off', vocAssign: 'toast', morning: 'toast' },
+      kinds: { due: 'toast', morning: 'inbox' },
       morningTime: '09:00',
       workStart: '08:00',
       workEnd: '19:00',
@@ -244,7 +219,7 @@ describe('2.9단계 — app-settings.json 의 me·notify(§9)', () => {
     expect(JSON.parse(fs.readFileSync(path.join(dir, APP_SETTINGS_FILE), 'utf8'))).toEqual({ setupSeen: true });
     store.update({
       notify: {
-        kinds: { due: 'inbox', vocSla: 'toast', vocAssign: 'off', morning: 'toast' },
+        kinds: { due: 'inbox', morning: 'off' },
         morningTime: '08:30',
         workStart: '08:00',
         workEnd: '18:00',
@@ -255,19 +230,19 @@ describe('2.9단계 — app-settings.json 의 me·notify(§9)', () => {
         sound: false,
       },
     });
-    expect(new AppSettingsStore(dir).get().notify?.kinds.vocAssign).toBe('off');
+    expect(new AppSettingsStore(dir).get().notify?.kinds.morning).toBe('off');
   });
 });
 
 describe('2.9단계 — 점검 「알림」 줄(§8-5)', () => {
   it('지원되면 ok 와 오늘 수, 시험 기록이면 ok, 지원 안 되면 warn — off 가 되지 않아 「설정」 수가 그대로다', () => {
-    const row = (notify: SetupStatus['notify']) => S.setupRows({ ...OK, notify }, null).find((r) => r.key === 'notify');
+    const row = (notify: SetupStatus['notify']) => S.setupRows({ ...OK, notify }).find((r) => r.key === 'notify');
     expect(row(undefined)).toBeUndefined();
     expect(row({ supported: true, mode: 'toast', todayToasts: 2 })).toMatchObject({ tone: 'ok', detail: '사용 가능 — 오늘 Windows 알림 2건' });
     expect(row({ supported: true, mode: 'log', todayToasts: 0 })).toMatchObject({ tone: 'ok', detail: '시험 기록 파일에 씁니다.' });
     expect(row({ supported: false, mode: 'toast', todayToasts: 0 })).toMatchObject({ tone: 'warn' });
     const unsupported = { ...OK, notify: { supported: false, mode: 'toast' as const, todayToasts: 0 } };
-    expect(S.setupProblemCount(unsupported, board({ fetchedAt: '2026-10-08T09:00:00+09:00' }))).toBe(0);
+    expect(S.setupProblemCount(unsupported)).toBe(0);
   });
 
   it('main 응답의 notify 를 검사해 살린다(틀리면 줄 없음)', () => {
@@ -278,7 +253,7 @@ describe('2.9단계 — 점검 「알림」 줄(§8-5)', () => {
 });
 
 describe('2.12단계 — 점검 「알림」 줄 우선순위(§6-2)', () => {
-  const row = (notify: SetupStatus['notify']) => S.setupRows({ ...OK, notify }, null).find((r) => r.key === 'notify');
+  const row = (notify: SetupStatus['notify']) => S.setupRows({ ...OK, notify }).find((r) => r.key === 'notify');
   const toast = { supported: true, mode: 'toast' as const, todayToasts: 2 };
 
   it('보낼 수 없음 → 표시 실패 → 보류 중 → 감지 없음 → 시험 기록/사용 가능, 어느 경우도 off 아님', () => {

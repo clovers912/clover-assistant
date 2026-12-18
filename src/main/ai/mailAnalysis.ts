@@ -1,6 +1,6 @@
 // 로컬 LLM 메일 분석(docs/stage2.16-contract.md). electron 을 import 하지 않는다(LLM 호출·메일 읽기·시계를 주입받는다).
 //
-// - 받은 메일 한 통 → {요약, 종류, 회신 필요 추정·이유, 기한 단서, 할 일 후보, VOC 후보}. 결과는 앱 데이터 mail-analysis.json 에만.
+// - 받은 메일 한 통 → {요약, 종류, 회신 필요 추정·이유, 기한 단서, 할 일 후보}. 결과는 앱 데이터 mail-analysis.json 에만.
 // - system 글은 늘 같다. 메일은 user 메시지의 <mail> JSON 블록(blockJson 이스케이프) 안에만 — 본문은 데이터일 뿐 지시가 아니다.
 // - 한 번에 한 통. 같은 메일(키 + 모델 + 본문 해시)은 다시 묻지 않는다. 연결 실패면 회차를 멈추고 나중에 다시.
 import { createHash } from 'node:crypto';
@@ -44,7 +44,6 @@ export function mailAnalysisSystem(): string {
     '- replyReason: reply 판단의 이유 한 문장(무엇에 답해야 하는지).',
     '- due: 메일에 적힌 기한·회신 요청일·일정이 있으면 YYYY-MM-DD, 없으면 빈 문자열. "내일", "다음 주 금요일"은 사용자 메시지의 오늘 날짜로 계산한다. 추측하지 않는다.',
     '- task: 소유자가 할 일이 분명하면 {"title": 동사로 끝나는 짧은 할 일 제목(40자 안, 대괄호·# 없이), "due": 기한 또는 빈 문자열}, 없으면 null.',
-    '- voc: 고객사의 문의·장애·요청으로 VOC(고객 요청 관리)에 올릴 만하면 {"reason": 한 문장}, 아니면 null. 사내 메일·광고·단순 알림은 null.',
     '',
     '## 지킬 것',
     '',
@@ -55,7 +54,7 @@ export function mailAnalysisSystem(): string {
     '## 결과',
     '',
     '응답의 마지막 줄에 아래 형식의 JSON 을 한 줄로 쓴다. 코드 블록으로 감싸지 않고, 그 뒤에는 아무것도 쓰지 않는다.',
-    JSON.stringify({ summary: '…', kind: 'request', reply: true, replyReason: '…', due: '', task: { title: '…', due: '' }, voc: null }),
+    JSON.stringify({ summary: '…', kind: 'request', reply: true, replyReason: '…', due: '', task: { title: '…', due: '' } }),
   ].join('\n');
 }
 
@@ -138,10 +137,6 @@ export function toMailAnalysis(raw: unknown): Omit<MailAnalysis, 'at' | 'model'>
       const tdue = ymd(t.due);
       out.task = { title, ...(tdue ? { due: tdue } : {}) };
     }
-  }
-  if (r.voc && typeof r.voc === 'object' && !Array.isArray(r.voc)) {
-    const reasonV = text((r.voc as Record<string, unknown>).reason, 200);
-    if (reasonV) out.voc = { reason: reasonV };
   }
   return out;
 }

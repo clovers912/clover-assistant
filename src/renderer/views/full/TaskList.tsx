@@ -25,7 +25,7 @@ export interface TaskListProps {
   emptyText?: string;
   /** 기타 줄 묶음의 id(한 화면에 목록이 둘일 때 겹치지 않게) */
   idPrefix?: string;
-  /** 정리 모드(여러 개 골라 한 번에 완료 — 2026-12-03). 고를 수 없는 줄(팀·VOC)은 상자가 없다 */
+  /** 정리 모드(여러 개 골라 한 번에 완료 — 2026-12-03). 고를 수 없는 줄(팀)은 상자가 없다 */
   pick?: { ids: ReadonlySet<string>; can: (task: Task) => boolean; onToggle: (task: Task) => void };
   ref?: Ref<HTMLDivElement>;
 }

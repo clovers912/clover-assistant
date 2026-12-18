@@ -149,7 +149,7 @@ const BASE: SetupStatus = {
 
 describe('점검 줄 → 칸 점·[고치기]', () => {
   // 공개판(src/shared/edition.ts)에서 가린 기능
-  it.skipIf(!FEATURES.voc || !FEATURES.localLlm)('새 줄을 읽고, warn/off 가 가리키는 칸에 점', () => {
+  it.skipIf(!FEATURES.localLlm)('새 줄을 읽고, warn/off 가 가리키는 칸에 점', () => {
     const status = normalizeSetup({
       ...BASE,
       mailIn: { state: 'warn', text: '서버·계정을 넣으세요' },
@@ -159,23 +159,32 @@ describe('점검 줄 → 칸 점·[고치기]', () => {
     });
     expect(status?.mailIn).toEqual({ state: 'warn', text: '서버·계정을 넣으세요' });
     expect(status?.secrets).toBeUndefined();
-    const rows = setupRows(status as SetupStatus, null);
-    expect(rows.map((r) => r.key)).toEqual(['wiki', 'claude', 'mail', 'mailIn', 'ai', 'voc', 'team']);
+    const rows = setupRows(status as SetupStatus);
+    expect(rows.map((r) => r.key)).toEqual(['wiki', 'claude', 'mail', 'mailIn', 'ai', 'team']);
     expect(rows.find((r) => r.key === 'team')?.state).toBe('내장 기본값');
-    const dots = L.tabDots(status, { state: 'ok', fetchedAt: 'x' } as never);
+    const dots = L.tabDots(status);
     expect([...dots]).toEqual(['mailIn']);
-    expect(L.tabDots(status, null, 'warn').has('wiki')).toBe(true);
-    expect(L.tabDots({ ...BASE, claude: { ok: false, path: '', source: 'path' } }, null).has('ai')).toBe(true);
+    expect(L.tabDots(status, 'warn').has('wiki')).toBe(true);
+    expect(L.tabDots({ ...BASE, claude: { ok: false, path: '', source: 'path' } }).has('ai')).toBe(true);
   });
 
   it('[고치기] 대상 칸(§D-3)', () => {
-    expect(L.SETUP_FIX_TAB).toMatchObject({ wiki: 'wiki', claude: 'ai', mail: 'mailOut', mailIn: 'mailIn', ai: 'ai', voc: 'voc', notify: 'notify', team: 'info', teamsync: 'wiki' });
+    expect(L.SETUP_FIX_TAB).toMatchObject({ wiki: 'wiki', claude: 'ai', mail: 'mailOut', mailIn: 'mailIn', ai: 'ai', notify: 'notify', team: 'info', teamsync: 'wiki' });
   });
 
-  // 공개판(src/shared/edition.ts)에서 가린 기능
-  it.skipIf(!FEATURES.voc)('칸 목록 9칸 순서·포커스 표시', () => {
-    // 달력 칸은 포크 전용(src/shared/fork.ts)
-    expect(L.SETTINGS_TAB_LIST.map((t) => t.label)).toEqual(['점검', '나', '위키', ...(CALENDAR_ENABLED ? ['달력', '대시보드'] : []), '메일 받기', '메일 보내기', 'AI', 'VOC', '알림', '정보']);
+  it('칸 목록 순서·포커스 표시', () => {
+    // 「나」는 팀 위키가 있는 판에서만(src/shared/edition.ts), 달력 칸은 포크 전용(src/shared/fork.ts)
+    expect(L.SETTINGS_TAB_LIST.map((t) => t.label)).toEqual([
+      '점검',
+      ...(FEATURES.teamWiki ? ['나'] : []),
+      '위키',
+      ...(CALENDAR_ENABLED ? ['달력', '대시보드'] : []),
+      '메일 받기',
+      '메일 보내기',
+      'AI',
+      '알림',
+      '정보',
+    ]);
     expect(L.SETTINGS_TAB_LIST.map((t) => t.testid)[0]).toBe('settings-tab-check');
     expect(parseSettingsFocus('view:settings:ai')).toBe('ai');
     expect(parseSettingsFocus('view:settings:nope')).toBeNull();

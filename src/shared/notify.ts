@@ -2,14 +2,12 @@
 // 순수 상수·함수만(electron·Node 없음).
 import type { NotifyKind, NotifyMode, NotifySettings, QuietReason, ShellSettings } from './types';
 
-export const NOTIFY_KINDS: readonly NotifyKind[] = ['due', 'vocSla', 'vocAssign', 'morning'];
+export const NOTIFY_KINDS: readonly NotifyKind[] = ['due', 'morning'];
 export const NOTIFY_MODES: readonly NotifyMode[] = ['toast', 'inbox', 'off'];
 
 /** 종류 이름(설정 줄·알림 띠) */
 export const NOTIFY_KIND_LABEL: Record<NotifyKind, string> = {
   due: '오늘 마감 할 일',
-  vocSla: 'VOC SLA',
-  vocAssign: 'VOC 새 배정',
   morning: '아침 요약',
 };
 
@@ -21,7 +19,7 @@ export const DAILY_TOAST_LIMIT = 10; // 2026-10-19 소유자 결정으로 6 → 
 export const BUNDLE_MINUTES = 5;
 
 export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = {
-  kinds: { due: 'toast', vocSla: 'toast', vocAssign: 'toast', morning: 'toast' },
+  kinds: { due: 'toast', morning: 'toast' },
   morningTime: '08:50',
   workStart: '08:00',
   workEnd: '19:00',

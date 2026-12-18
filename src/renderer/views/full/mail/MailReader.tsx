@@ -1,5 +1,5 @@
 // 메일함 오른쪽 읽기 칸(2.10단계 명세 §8-2·§6): 피싱 의심 띠 · 머리(제목 · 보낸이 → 받는이 · 참조 N명 · 날짜 · 메일함) ·
-// 동작 줄([회신] [VOC로 등록] [할 일로] [위키에 반영](2.14) [처리함으로] [회신 필요] · 「…」 안 [미확인으로] · [Obsidian에서 열기]) · 「분석은 로컬 LLM 연결 뒤」 ·
+// 동작 줄([회신] [할 일로] [위키에 반영](2.14) [처리함으로] [회신 필요] · 「…」 안 [미확인으로] · [Obsidian에서 열기]) · 「분석은 로컬 LLM 연결 뒤」 ·
 // 본문 · 첨부 · 이 스레드 · 연결.
 // 메일 본문은 데이터다(§6-2): 파일의 본문은 이미 평문이라 텍스트 노드 + white-space: pre-wrap 으로만 그린다 —
 // dangerouslySetInnerHTML·markdown 렌더·자동 링크·이미지 없음. 본문 속 <script>·<img>·<a href> 는 글자로 보일 뿐이다.
@@ -19,7 +19,6 @@ import {
   IconMore,
   IconReply,
   IconSend,
-  IconTicket,
   IconUpload,
 } from '../../../components/Icons';
 import { EmptyState, LoadingState } from '../../../components/StateMessage';
@@ -55,13 +54,11 @@ export interface MailReaderProps {
   /** 이 메일이 회신 필요인가 */
   replyNeeded: boolean;
   reply: MailAction;
-  voc: MailAction & { done?: string };
   task: MailAction;
   /** [위키에 반영](2.14) — 없으면(옛 preload) 버튼을 숨긴다 */
   wiki?: MailAction & { state: MailWikiState };
   busy: boolean;
   onReply: () => void;
-  onVoc: () => void;
   onTask: () => void;
   onWiki?: () => void;
   /** 반영 대기 화면을 연다 */
@@ -77,7 +74,6 @@ export interface MailReaderProps {
   analysis?: boolean;
   onReveal: (index: number) => void;
   onOpenTask: (taskId: string) => void;
-  onOpenVoc: (number: string) => void;
   /** [할 일로] 작은 칸(열렸을 때) */
   taskForm?: ReactNode;
   /** [위키에 반영] 작은 폼(열렸을 때) */
@@ -196,19 +192,17 @@ function Links({
   mail,
   today,
   onOpenTask,
-  onOpenVoc,
   onOpenQueue,
 }: {
   detail: MailThreadDetail;
   mail: MailThreadMail;
   today: string;
   onOpenTask: (taskId: string) => void;
-  onOpenVoc: (number: string) => void;
   onOpenQueue?: () => void;
 }): ReactElement | null {
-  const { tasks, voc } = detail.links;
+  const { tasks } = detail.links;
   const wiki = mail.wiki;
-  if (tasks.length === 0 && voc.length === 0 && !mail.taskFile && !wiki) return null;
+  if (tasks.length === 0 && !mail.taskFile && !wiki) return null;
   return (
     <section className="mb-section" aria-labelledby="mb-links-title" data-testid="mail-links">
       <h2 id="mb-links-title" className="mb-section-title">
@@ -258,17 +252,6 @@ function Links({
             </p>
           </li>
         )}
-        {voc.map((n) => (
-          <li key={n}>
-            <button type="button" className="link-row" title="VOC 화면에서 이 티켓을 엽니다" onClick={() => onOpenVoc(n)}>
-              <IconTicket size={14} />
-              <span className="link-row-text">
-                <span className="link-row-name">{n}</span>
-                <span className="link-row-hint">VOC 티켓</span>
-              </span>
-            </button>
-          </li>
-        ))}
       </ul>
     </section>
   );
@@ -353,22 +336,6 @@ export function MailReader(props: MailReaderProps): ReactElement {
 
         <div className="mb-actions" role="toolbar" aria-label="메일 동작">
           <ActionButton testId="btn-mail-reply" action={props.reply} label="회신" icon={<IconReply size={16} />} shortcut="R" primary onClick={props.onReply} />
-          {/* 공개판은 VOC·로컬 LLM 분석을 가린다(src/shared/edition.ts) */}
-          {!FEATURES.voc ? null : props.voc.done ? (
-            <button
-              type="button"
-              className="voc-created-badge mb-action-badge"
-              data-testid="btn-mail-voc"
-              data-done={props.voc.done}
-              title="VOC 화면에서 이 티켓을 엽니다"
-              onClick={() => props.onOpenVoc(props.voc.done as string)}
-            >
-              <IconTicket size={14} />
-              <span>{props.voc.done} 로 등록함</span>
-            </button>
-          ) : (
-            <ActionButton testId="btn-mail-voc" action={props.voc} label="VOC로 등록" icon={<IconTicket size={16} />} shortcut="V" onClick={props.onVoc} />
-          )}
           <ActionButton testId="btn-mail-task" action={props.task} label="할 일로" icon={<IconChecklist size={16} />} shortcut="T" onClick={props.onTask} />
           {props.wiki && props.onWiki && (
             <ActionButton
@@ -416,7 +383,7 @@ export function MailReader(props: MailReaderProps): ReactElement {
         </div>
 
         {!FEATURES.localLlm ? null : mail && props.analysis !== false ? (
-          <MailAnalysisPanel mailKey={mail.key} {...(props.onTaskSuggest ? { onTask: props.onTaskSuggest } : {})} {...(!props.voc.done && !props.voc.blocked ? { onVoc: props.onVoc } : {})} />
+          <MailAnalysisPanel mailKey={mail.key} {...(props.onTaskSuggest ? { onTask: props.onTaskSuggest } : {})} />
         ) : (
           <p className="mb-analysis-off" data-testid="mail-analysis-off">
             {MAIL_ANALYSIS_OFF}
@@ -491,7 +458,7 @@ export function MailReader(props: MailReaderProps): ReactElement {
         )}
 
         <ThreadList detail={detail} current={mail.key} today={today} onSelectMail={props.onSelectMail} />
-        <Links detail={detail} mail={mail} today={today} onOpenTask={props.onOpenTask} onOpenVoc={props.onOpenVoc} onOpenQueue={props.onOpenQueue} />
+        <Links detail={detail} mail={mail} today={today} onOpenTask={props.onOpenTask} onOpenQueue={props.onOpenQueue} />
       </div>
     </section>
   );

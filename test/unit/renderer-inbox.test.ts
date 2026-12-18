@@ -26,12 +26,12 @@ const TODAY = '2026-09-23';
 function item(over: Partial<NotifyItem>): NotifyItem {
   return {
     id: 'n_a',
-    key: 'voc:1004:sla-exceeded',
-    kind: 'vocSla',
+    key: 'task:c:z:due-today',
+    kind: 'due',
     grade: 'urgent',
-    title: 'VOC SLA 초과',
-    body: 'VOC-2026-0104 · LDAR 측정 데이터 업로드 지연',
-    target: 'view:voc:VOC-2026-0104',
+    title: '오늘 마감',
+    body: 'LDAR 측정 데이터 업로드 · 대륙물산',
+    target: 'c:z',
     createdAt: at('2026-09-23T14:02').toISOString(),
     readAt: null,
     toastAt: null,
@@ -84,15 +84,14 @@ describe('알림함 응답·표기', () => {
     expect(toastCountText(inbox([]))).toBe('Windows 알림 오늘 2/6');
     expect(toastCountText(inbox([], { todayToasts: 6 }))).toBe('Windows 알림 오늘 6/6 — 나머지는 알림함에만');
     expect(toastCountText(inbox([], { toastMode: 'unsupported' }))).toMatch(/보낼 수 없어/);
-    expect(muteNoticeText('vocSla')).toBe('VOC SLA 알림을 껐습니다');
     expect(muteNoticeText('due')).toBe('오늘 마감 할 일 알림을 껐습니다');
   });
 });
 
 describe('사이드바 긴급 띠(§8-2)', () => {
-  it('"긴급 N · 가장 새 항목 제목 + 번호", 내용 숨김이면 건수만, 없으면 띠 없음', () => {
+  it('"긴급 N · 가장 새 항목 제목 + 내용 머리(· 앞)", 내용 숨김이면 건수만, 없으면 띠 없음', () => {
     const items = [item({}), item({ id: 'n_b', key: 'task:c:a:due-today', kind: 'due', title: '오늘 마감', body: '보고서' })];
-    expect(urgentBand(inbox(items), TODAY)).toEqual({ count: 2, text: '긴급 2 · VOC SLA 초과 VOC-2026-0104' });
+    expect(urgentBand(inbox(items), TODAY)).toEqual({ count: 2, text: '긴급 2 · 오늘 마감 LDAR 측정 데이터 업로드' });
     expect(urgentBand(inbox(items, { hideContent: true }), TODAY)).toEqual({ count: 2, text: '긴급 2' });
     expect(urgentBand(inbox([item({ readAt: 'x' })], { unreadUrgent: 0 }), TODAY)).toBeNull();
     expect(urgentBand(null, TODAY)).toBeNull();
@@ -139,7 +138,7 @@ describe('2.12단계 — [나중에]·보류 표기(§10)', () => {
     });
     // 어제 생겼다가 「내일 아침」에서 깨운(다시 알림) 긴급도 띠의 제목으로 쓴다
     const reminded = item({ createdAt: at('2026-09-22T15:00').toISOString(), reminded: true });
-    expect(urgentBand(inbox([reminded], { unreadUrgent: 1 }), TODAY)).toEqual({ count: 1, text: '긴급 1 · VOC SLA 초과 VOC-2026-0104' });
+    expect(urgentBand(inbox([reminded], { unreadUrgent: 1 }), TODAY)).toEqual({ count: 1, text: '긴급 1 · 오늘 마감 LDAR 측정 데이터 업로드' });
   });
 
   it('보류 문구 · 응답의 새 칸 검사', () => {

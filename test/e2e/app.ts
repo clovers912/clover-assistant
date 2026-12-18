@@ -1,6 +1,5 @@
 // e2e 공용 도구: 빌드된 앱(.vite/build) 띄우기, 모드별 창 찾기, 창 가시성, 로그 모으기, 안전한 종료,
-// 2단계 쓰기 시험용 임시 위키 사본(샌드박스)과 테스트 사본 해시, 2.5단계 회신 시험용 로컬 가짜 SMTP 서버,
-// 2.6단계 VOC 시험용 가짜 voc-cli(자료 임시 복사본·호출 기록).
+// 2단계 쓰기 시험용 임시 위키 사본(샌드박스)과 테스트 사본 해시, 2.5단계 회신 시험용 로컬 가짜 SMTP 서버.
 // 패키징된 exe 는 fuse(RunAsNode·inspect 인자 꺼짐) 때문에 Playwright 가 붙지 못하므로 `electron .` 으로 띄운다.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,10 +23,6 @@ export const REAL_WIKI = path.join(os.homedir(), 'OneDrive', 'Obsidian', 'WIKI')
 export const REAL_WIKIS: readonly string[] = [REAL_WIKI, path.join(os.homedir(), 'Obsidian', 'WIKI')];
 /** 3단계(포크) 판단 대기함·맥락 리콜 시험용 위키 사본 */
 export const FIXTURE_WIKI_STAGE3 = path.join(PROJECT_ROOT, 'test', 'fixtures', 'wiki-stage3');
-/** 시험용 가짜 voc-cli(2.6단계 명세 §9). e2e 는 실제 voc-cli(jar)·운영 VOC 를 절대 부르지 않는다 */
-export const FAKE_VOC_CLI = path.join(PROJECT_ROOT, 'test', 'fixtures', 'fake-voc-cli.mjs');
-/** 가짜 voc-cli 의 자료(tickets.json·users.json…). launchApp 은 임시 폴더에 복사해 준다 — 원본은 읽기만 한다 */
-export const FIXTURE_VOC = path.join(PROJECT_ROOT, 'test', 'fixtures', 'voc');
 /** 팀 위키 시험 사본(2.9단계 명세 §12-1, 가상 데이터). launchApp 의 team 은 이것을 임시 NAS 폴더에 복사해 준다 — 원본은 읽기만 한다 */
 export const FIXTURE_TEAM_WIKI = path.join(PROJECT_ROOT, 'test', 'fixtures', 'team-wiki');
 
@@ -39,19 +34,6 @@ export type FakeDraftMode = 'ok' | 'fail' | 'nojson' | 'slow' | 'confirm';
 /** 가짜 SMTP 서버가 받아 주는 계정(명세 2.5단계 §6). 사용자 이름은 주소 모양 — 앱은 이것을 보내는 주소로 쓴다 */
 export const FAKE_SMTP_USER = 'radar@example.com';
 export const FAKE_SMTP_PASS = 'secret';
-
-/** 가짜 voc-cli 의 동작(FAKE_VOC_MODE, 2.6단계 명세 §9). fail-write = 읽기는 되고 쓰기만 `오류: 400 — …` */
-export type FakeVocMode = 'ok' | 'login' | 'expired' | 'offline' | 'slow' | 'fail-write';
-
-/** launchApp 의 가짜 voc-cli 설정 */
-export interface VocLaunch {
-  /** 없으면 'ok' */
-  mode?: FakeVocMode;
-  /** 자료 복사본(FAKE_VOC_STATE)에서 바꿔 둘 파일(이름 → 내용). 원본 test/fixtures/voc 는 그대로다 */
-  files?: Record<string, string>;
-  /** 가짜 voc-cli login 이 받는 비밀번호(FAKE_VOC_PASSWORD, 명세 §13 — 가짜 값). 없으면 가짜의 기본값 */
-  password?: string;
-}
 
 /** launchApp 이 가짜 SMTP 서버를 가리키게 할 때(WIKI_RADAR_SMTP_*). user·pass 가 없으면 FAKE_SMTP_USER·PASS */
 export interface SmtpLaunch {
@@ -79,12 +61,6 @@ export interface LaunchOptions {
    */
   smtp?: SmtpLaunch | 'none';
   /**
-   * 가짜 voc-cli(2.6단계). 앱은 언제나 가짜만 부른다(WIKI_RADAR_VOC_CLI 를 덮어쓴다). {mode} 를 주면 그 동작(기본 ok),
-   * 없으면 'offline' — VOC 를 보지 않는 시험의 할 일 목록·구간 수·주간 트랙에 내 담당 VOC 할 일이 섞이지 않는다
-   * (VOC 는 '서버에 연결하지 못함' 상태로만 보이고, 한 번도 받지 못했으니 VOC 할 일은 없다).
-   */
-  voc?: VocLaunch;
-  /**
    * 위키 위치를 앱에 알리는 방법(2.7단계). 없거나 'env' 면 WIKI_RADAR_WIKI, 'settings' 면 데이터 폴더의 app-settings.json
    * (점검 화면에서 고른 것처럼 — 처음 실행 점검이 저절로 뜨는지 볼 때)
    */
@@ -108,7 +84,7 @@ export interface LaunchOptions {
   quiet?: string;
   /**
    * 2.13단계 §F-4: 마지막에 덮어쓸 환경 변수(개발 PC 의 WIKI_RADAR_POP3_*·LLM_*·SERVER_LLM_API_KEY·TEAM_SETTINGS·UPDATE_URL 은 먼저 지운다).
-   * 값 '' 은 「없음」(예: WIKI_RADAR_VOC_CLI: '' 면 앱이 VOC API 를 직접 부른다 — 가짜 VOC 서버와 함께)
+   * 값 '' 은 「없음」
    */
   env?: Record<string, string>;
   /** 2.13단계 §B: 팀 기본값 파일 내용 — 임시 파일로 써서 WIKI_RADAR_TEAM_SETTINGS 로 준다 */
@@ -119,8 +95,6 @@ export interface LaunchOptions {
 const userDataDirs = new WeakMap<ElectronApplication, string>();
 /** launchSandboxApp 이 만든 샌드박스. closeApp 이 지운다 */
 const sandboxes = new WeakMap<ElectronApplication, WikiSandbox>();
-/** launchApp 이 만든 가짜 voc-cli 자료·기록 폴더. closeApp 이 지운다 */
-const vocFakes = new WeakMap<ElectronApplication, FakeVocFiles>();
 
 /**
  * `npm start` 는 `.vite/build/main.js` 를 개발 빌드(개발 서버 주소 http://localhost:<포트> 가 박힌 것)로 덮어쓴다.
@@ -152,7 +126,6 @@ export async function launchApp({
   draftMode,
   draftDelayMs,
   smtp,
-  voc,
   wikiVia,
   team,
   settings,
@@ -239,17 +212,6 @@ export async function launchApp({
     env.WIKI_RADAR_SMTP_USER = smtp.user ?? FAKE_SMTP_USER;
     env.WIKI_RADAR_SMTP_PASS = smtp.pass ?? FAKE_SMTP_PASS;
   }
-  // 2.6단계 VOC: voc-cli 는 언제나 가짜(.mjs). 물려받은 WIKI_RADAR_VOC_*·FAKE_VOC_* 는 지운다 — 실제 jar 로 새지 않게.
-  // JAVA_HOME 은 그대로 둔다(가짜는 node 로 돈다. 시험 가드가 .mjs 가 아닌 voc-cli 는 실행하지 않는다 — 명세 §9).
-  for (const key of Object.keys(env)) {
-    if (/^(WIKI_RADAR_VOC_|FAKE_VOC_)/i.test(key)) delete env[key];
-  }
-  const vocFiles = prepareFakeVoc(voc?.files);
-  env.WIKI_RADAR_VOC_CLI = FAKE_VOC_CLI;
-  env.FAKE_VOC_STATE = vocFiles.state;
-  env.FAKE_VOC_LOG = vocFiles.log;
-  env.FAKE_VOC_MODE = voc ? (voc.mode ?? 'ok') : 'offline';
-  if (voc?.password !== undefined) env.FAKE_VOC_PASSWORD = voc.password;
   // 2.13단계: 개발 PC 의 POP3·로컬 LLM·키·팀 설정·업데이트 서버 변수가 시험에 섞이지 않게 지운 뒤, 시험이 준 것만 넣는다
   for (const key of Object.keys(env)) {
     if (/^(WIKI_RADAR_POP3_|WIKI_RADAR_LLM_|WIKI_RADAR_TEAM_SETTINGS$|WIKI_RADAR_UPDATE_URL$|SERVER_LLM_API_KEY$)/i.test(key)) delete env[key];
@@ -267,11 +229,9 @@ export async function launchApp({
   try {
     const app = await electron.launch({ args: ['.'], cwd: PROJECT_ROOT, env, timeout: 30_000 });
     userDataDirs.set(app, userDataDir);
-    vocFakes.set(app, vocFiles);
     return app;
   } catch (err) {
     removeDir(userDataDir);
-    removeDir(vocFiles.root);
     throw err;
   }
 }
@@ -347,107 +307,9 @@ export async function notifyTick(app: ElectronApplication): Promise<void> {
   await app.evaluate(() => (globalThis as unknown as { __radarTest: { tick(): void } }).__radarTest.tick());
 }
 
-// ---- 2.6단계: 가짜 voc-cli 자료·호출 기록 ------------------------------------------------
-
-/** 가짜 voc-cli 한 벌의 임시 폴더 */
-export interface FakeVocFiles {
-  /** 임시 최상위 폴더(os.tmpdir 아래) */
-  root: string;
-  /** test/fixtures/voc 의 복사본(FAKE_VOC_STATE). 쓰기 명령이 여기 tickets.json 을 고친다 */
-  state: string;
-  /** 부른 인자 기록(FAKE_VOC_LOG, JSONL) */
-  log: string;
-}
-
-/**
- * test/fixtures/voc 를 임시 폴더에 복사하고 빈 기록 파일 자리를 만든다. 자료가 아직 없으면 빈 폴더(앱은 그래도 가짜만 부른다).
- * files 를 주면 복사본의 그 파일을 바꿔 둔다(원본은 그대로)
- */
-function prepareFakeVoc(files?: Record<string, string>): FakeVocFiles {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wiki-radar-e2e-voc-'));
-  const state = path.join(root, 'state');
-  if (fs.existsSync(FIXTURE_VOC)) fs.cpSync(FIXTURE_VOC, state, { recursive: true });
-  else fs.mkdirSync(state, { recursive: true });
-  for (const [name, text] of Object.entries(files ?? {})) {
-    const p = path.join(state, ...name.split('/'));
-    if (!p.startsWith(state + path.sep)) throw new Error(`가짜 voc-cli 자료 밖 경로: ${name}`);
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    fs.writeFileSync(p, text, 'utf8');
-  }
-  return { root, state, log: path.join(root, 'calls.jsonl') };
-}
-
-function vocFilesOf(app: ElectronApplication): FakeVocFiles {
-  const files = vocFakes.get(app);
-  if (!files) throw new Error('launchApp 으로 띄운 앱이 아닙니다(가짜 voc-cli 폴더를 모름)');
-  return files;
-}
-
-/** 가짜 voc-cli 상태 폴더(FAKE_VOC_STATE — 자료 복사본, 쓰기 명령이 고친 tickets.json 이 여기 있다) */
-export function vocStateDir(app: ElectronApplication): string {
-  return vocFilesOf(app).state;
-}
-
-/** 가짜 voc-cli 임시 최상위 폴더(상태 폴더 + 호출 기록 calls.jsonl) */
-export function vocFakeRoot(app: ElectronApplication): string {
-  return vocFilesOf(app).root;
-}
-
 /** launchApp 이 만든 임시 사용자 데이터 폴더(WIKI_RADAR_USER_DATA — Chromium 저장소가 여기 생긴다). 모르면 undefined */
 export function userDataDirOf(app: ElectronApplication): string | undefined {
   return userDataDirs.get(app);
-}
-
-/** 가짜 voc-cli 상태 폴더의 JSON 파일(없으면 undefined) */
-export function readVocState<T = unknown>(app: ElectronApplication, name: string): T | undefined {
-  const p = path.join(vocFilesOf(app).state, name);
-  return fs.existsSync(p) ? (JSON.parse(fs.readFileSync(p, 'utf8')) as T) : undefined;
-}
-
-/** 가짜 voc-cli 호출 한 번 */
-export interface VocLogEntry {
-  /** voc-cli 에 넘어간 인자(명령부터, 예: ['ticket', 'list', '--hide-completed', …]) */
-  args: string[];
-  /** 기록 줄 그대로(가짜가 더 적은 것 — 모드·시각 등) */
-  raw: unknown;
-}
-
-/** 기록 줄 하나에서 인자 배열. 줄이 배열이면 그것, 객체면 args(또는 argv) */
-function argsOfLogLine(value: unknown): string[] | undefined {
-  const list = Array.isArray(value)
-    ? value
-    : value && typeof value === 'object'
-      ? ((value as { args?: unknown; argv?: unknown }).args ?? (value as { argv?: unknown }).argv)
-      : undefined;
-  return Array.isArray(list) ? list.map((a) => String(a)) : undefined;
-}
-
-/** 가짜 voc-cli 가 지금까지 받은 호출(부른 차례). 기록이 없으면 [] */
-export function readVocLog(app: ElectronApplication): VocLogEntry[] {
-  const p = vocFilesOf(app).log;
-  if (!fs.existsSync(p)) return [];
-  const out: VocLogEntry[] = [];
-  for (const line of fs.readFileSync(p, 'utf8').split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    let raw: unknown;
-    try {
-      raw = JSON.parse(line);
-    } catch {
-      // 쓰는 중인 마지막 줄 등 — 다음에 다시 읽으면 온전하다
-      continue;
-    }
-    const args = argsOfLogLine(raw);
-    if (args) out.push({ args, raw });
-  }
-  return out;
-}
-
-/** 기록 중 명령(예: 'ticket update')으로 시작하는 호출의 인자들 */
-export function vocCalls(app: ElectronApplication, command: string): string[][] {
-  const words = command.split(' ');
-  return readVocLog(app)
-    .map((e) => e.args)
-    .filter((args) => words.every((w, i) => args[i] === w));
 }
 
 function removeDir(dir: string): void {
@@ -601,8 +463,6 @@ export interface SandboxLaunchOptions {
   draftDelayMs?: number;
   /** 메일 계정(LaunchOptions.smtp 와 같다). 없으면 계정 없음 */
   smtp?: SmtpLaunch | 'none';
-  /** 가짜 voc-cli(LaunchOptions.voc 와 같다). 없으면 offline */
-  voc?: VocLaunch;
   /** 이미 있는 샌드박스를 다시 쓸 때(앱을 다시 띄워 대기열이 남는지 볼 때 등). 없으면 새로 만든다 */
   sandbox?: WikiSandbox;
   /** closeApp 이 샌드박스를 지우는가(기본 true). 다시 띄울 샌드박스면 false */
@@ -614,7 +474,7 @@ export interface SandboxLaunchOptions {
 /**
  * 테스트 사본의 임시 복사본을 만들어 앱을 띄운다: WIKI_RADAR_WIKI = 사본, WIKI_RADAR_DATA = 임시 폴더,
  * WIKI_RADAR_CLAUDE = 가짜 claude, FAKE_CLAUDE_MODE = claudeMode, FAKE_CLAUDE_DRAFT_MODE = draftMode,
- * smtp 가 있으면 가짜 SMTP 계정, voc 는 가짜 voc-cli 동작(없으면 offline). closeApp 이 샌드박스까지 지운다(가짜 SMTP 서버는 부른 쪽이 닫는다).
+ * smtp 가 있으면 가짜 SMTP 계정. closeApp 이 샌드박스까지 지운다(가짜 SMTP 서버는 부른 쪽이 닫는다).
  */
 export async function launchSandboxApp(
   opts: SandboxLaunchOptions = {},
@@ -632,7 +492,6 @@ export async function launchSandboxApp(
       draftMode: opts.draftMode,
       draftDelayMs: opts.draftDelayMs,
       smtp: opts.smtp,
-      voc: opts.voc,
       env: opts.env,
     });
     if (opts.disposeOnClose !== false) sandboxes.set(app, sandbox);
@@ -817,7 +676,7 @@ const closedApps = new WeakSet<ElectronApplication>();
 
 /**
  * 앱을 끝낸다. 풀스크린 창 닫기를 가로채는 앱이라 app.close() 가 멈출 수 있으므로
- * 제한 시간이 지나면 프로세스를 강제로 끝낸다. beforeRemove 를 주면 프로세스가 끝난 뒤, 임시 폴더(사용자 데이터·가짜 voc-cli·샌드박스)를
+ * 제한 시간이 지나면 프로세스를 강제로 끝낸다. beforeRemove 를 주면 프로세스가 끝난 뒤, 임시 폴더(사용자 데이터·샌드박스)를
  * 지우기 전에 부른다 — 앱이 끝나며 쓴 것(Chromium 이 모아 두었다 끝낼 때 쓰는 DOM 저장소 등)까지 훑을 때. 그 안에서 실패해도 폴더는 지운다.
  * 이미 닫은 앱이면 아무것도 하지 않는다(afterEach 가 한 번 더 불러도 된다)
  */
@@ -853,8 +712,6 @@ export async function closeApp(
   } finally {
     const userDataDir = userDataDirs.get(app);
     if (userDataDir) removeDir(userDataDir);
-    const vocFiles = vocFakes.get(app);
-    if (vocFiles) removeDir(vocFiles.root);
     sandboxes.get(app)?.dispose();
   }
 }

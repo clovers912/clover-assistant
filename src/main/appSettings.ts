@@ -132,7 +132,7 @@ export function parseAppSettings(raw: unknown): AppSettings {
     try {
       out.me = checkMeSettings(r.me);
     } catch {
-      // 사람이 파일을 고쳐 틀렸으면 나 설정만 버린다(VOC 로그인 이름으로 돌아간다)
+      // 사람이 파일을 고쳐 틀렸으면 나 설정만 버린다(이름 없음으로 돌아간다)
     }
   }
   // 알림 설정은 형이 틀린 칸만 기본으로 되돌린다(전체를 버리지 않는다 — 2.9단계 §9)

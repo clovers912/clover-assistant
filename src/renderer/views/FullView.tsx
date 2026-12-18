@@ -1,7 +1,5 @@
-// 풀스크린 모드: 216px 내비 | 384px 목록 | 상세 | 344px 연결된 정보. 내비의 "VOC"·"반영 대기"를 고르면 내비 오른쪽 전체가 그 화면이 된다.
+// 풀스크린 모드: 216px 내비 | 384px 목록 | 상세 | 344px 연결된 정보. 내비의 "메일"·"반영 대기"를 고르면 내비 오른쪽 전체가 그 화면이 된다.
 // 선택은 onFocusTask(사이드바에서 누른 항목)로 바뀌고, 기본은 첫 항목. 위/아래 키로 옮긴다.
-// VOC 보드(2.6단계)는 여기서 한 번 구독해 내비 수와 VOC 화면이 같이 쓴다. VOC 화면의 선택·쓰기 알림도 여기서 들어
-// 할 일 화면에 다녀와도 그대로다(메모리에만).
 // 처리 결과 입력값은 taskId 별 초안으로 여기서 들고 있다 — 스냅샷이 바뀌거나 화면을 오가도 입력을 잃지 않는다(메모리에만).
 // 메일 할 일의 회신 작성 칸(2.5단계)도 taskId 별로 여기서 든다(useReply). 보내고 저장은 저장과 같은 줄에서 한 번에 하나만.
 // 팀 위키 동기화가 켜지면(2.9단계 §4-1) 할 일 화면 위에 [내 할 일 | 팀 전체] 탭 — 팀 전체는 TeamTasksView. 탭·팀 칸 선택·팀 할 일 입력값도
@@ -56,7 +54,6 @@ import {
   IconSidebar,
   IconTarget,
   IconUpload,
-  IconVoc,
 } from '../components/Icons';
 import { EmptyState, ErrorState, LoadingState, NoticeBar, PartialNote } from '../components/StateMessage';
 import { BreakNote, WeekTrack } from '../components/WeekTrack';
@@ -74,7 +71,6 @@ import { draftUnavailableOf, useDraftEngine } from '../hooks/useDraftEngine';
 import { FOCUS_RECORD_VIEW, parseSettingsFocus } from '../../shared/ipc';
 import { useTeamTasks, type TeamTasksHook } from '../hooks/useTeamTasks';
 import type { SnapshotHook } from '../hooks/useSnapshot';
-import { useVocActions, useVocBoard } from '../hooks/useVocBoard';
 import { useWikiSummary } from '../hooks/useWikiDocs';
 import { cls } from '../lib/cls';
 import { formatClock, formatLongDate, localYmd } from '../lib/date';
@@ -106,7 +102,6 @@ import {
 } from '../lib/teamTasks';
 import { QUEUE_NO_WIKI, claudeProblem, navAvailability, setupProblemCount, wikiMissing, type NavAvailability } from '../lib/setup';
 import { INITIAL_MAIL_SELECTION, navMailInfo, parseMailFocus, type MailSelection, type NavMailInfo } from '../lib/mailbox';
-import { INITIAL_VOC_SELECTION, navVocInfo, parseVocFocus, type NavVocInfo, type VocSelection } from '../lib/voc';
 import { isQuickSearchKey, navWikiInfo, type NavWikiInfo } from '../lib/wiki';
 import { InboxBell } from './full/InboxBell';
 import { InfoAside } from './full/InfoAside';
@@ -119,8 +114,6 @@ import { TaskDetail } from './full/TaskDetail';
 import { TaskList } from './full/TaskList';
 import type { TeamTaskFormProps } from './full/TeamTaskForm';
 import { INITIAL_TEAM_SELECTION, TeamTasksView, type TeamSelection } from './full/TeamTasksView';
-import { VocView, type VocTarget } from './full/VocView';
-import { FEATURES } from '../../shared/edition';
 import { CALENDAR_ENABLED, RECORD_PAGE_ENABLED, SIDEBAR_GARDEN_ENABLED, TASKS_MENU_ENABLED, WEEK_BOARD_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
 import { NavGarden } from './sidebar/SidebarGarden';
 import { WeekBoard } from './full/week/WeekBoard';
@@ -142,9 +135,9 @@ interface Selection {
 }
 
 /** 내비로 고르는 화면 */
-type FullPage = 'calendar' | 'week' | 'record' | 'tools' | 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
-/** 위키가 없을 때 할 일 대신 여는 화면(공개판은 VOC 가 없다 — src/shared/edition.ts) */
-const NO_WIKI_PAGE: FullPage = FEATURES.voc ? 'voc' : 'mail';
+type FullPage = 'calendar' | 'week' | 'record' | 'tools' | 'tasks' | 'mail' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
+/** 위키가 없을 때 할 일 대신 여는 화면 */
+const NO_WIKI_PAGE: FullPage = 'mail';
 /** 풀스크린 첫 화면 — 포크는 달력(설계 §5.3), 공개판은 할 일 */
 const FIRST_PAGE: FullPage = CALENDAR_ENABLED ? 'calendar' : 'tasks';
 
@@ -195,8 +188,6 @@ interface FullNavProps {
   today: string;
   page: FullPage;
   queueCount: number;
-  /** 'VOC' 옆 표시(팀 미배정 수 — 수가 사실이 아니면 받는 중·로그인 필요·설정 필요·연결 안 됨 글자) */
-  voc: NavVocInfo;
   /** '메일' 옆 표시(미확인 스레드 수 — 2.10단계 §8-1). 앱 연결에 메일함이 없으면 없음(메뉴를 숨긴다) */
   mail?: NavMailInfo;
   /** 「위키」 묶음(3a단계 §8-1). 앱 연결에 위키 문서 기능이 없으면 없음(묶음을 숨긴다) */
@@ -211,7 +202,7 @@ interface FullNavProps {
   onSidebar: () => void;
 }
 
-function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, knowledge, unavailable, onPage, onSidebar }: FullNavProps): ReactElement {
+function FullNav({ snapshot, today, page, queueCount, mail, wiki, setup, knowledge, unavailable, onPage, onSidebar }: FullNavProps): ReactElement {
   const updated = snapshot ? formatClock(snapshot.generatedAt) : '';
   return (
     <nav className="fv-nav" aria-label="보기">
@@ -336,30 +327,6 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
                   {mail.replyNeeded > 0 && <span className="nav-mail-dot" aria-hidden="true" title={`회신 필요 ${mail.replyNeeded}`} />}
                   <span className={cls('nav-item-count', mail.count === 0 && 'is-zero')}>{mail.count}</span>
                 </>
-              )}
-            </button>
-          </li>
-        )}
-        {FEATURES.voc && (
-          <li>
-            <button
-              type="button"
-              className={cls('nav-item', unavailable.voc && 'is-unavailable')}
-              data-testid="nav-voc"
-              data-count={voc.count}
-              data-unavailable={unavailable.voc ? 'true' : undefined}
-              aria-current={page === 'voc' ? 'page' : undefined}
-              aria-description={voc.description}
-              onClick={() => onPage('voc')}
-            >
-              <IconVoc size={18} />
-              <span className="nav-item-label">VOC</span>
-              {voc.note ? (
-                <span className="nav-item-count nav-item-count--note" data-testid="nav-voc-note">
-                  {voc.note}
-                </span>
-              ) : (
-                <span className={cls('nav-item-count', voc.count === 0 && 'is-zero')}>{voc.count}</span>
               )}
             </button>
           </li>
@@ -805,7 +772,7 @@ function Workspace({
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const [bulkSaving, setBulkSaving] = useState(false);
-  const canPick = useCallback((t: Task) => !isTeamTask(t) && t.source !== 'voc', []);
+  const canPick = useCallback((t: Task) => !isTeamTask(t), []);
   // 목록에서 빠진(완료 등) 항목은 고른 것에서도 뺀다
   const livePicked = useMemo(() => new Set([...picked].filter((id) => tasks.some((t) => t.id === id))), [picked, tasks]);
   const mailIds = useMemo(() => tasks.filter((t) => canPick(t) && !!t.mail).map((t) => t.id), [tasks, canPick]);
@@ -1167,7 +1134,7 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
   // 알림함(2.9단계 §8-1): view:inbox 가 올 때마다 늘려 종 판을 펼친다
   const inbox = useInbox();
   const [inboxRequest, setInboxRequest] = useState(0);
-  // 사람이 내비·사이드바로 화면을 고른 적이 있는가 — 없을 때만 위키가 없으면 VOC 화면으로 연다
+  // 사람이 내비·사이드바로 화면을 고른 적이 있는가 — 없을 때만 위키가 없으면 메일 화면으로 연다
   const pageChosen = useRef(false);
   const forms = useResultForms(reply);
   // 팀 위키 할 일(2.9단계 B): 보드·탭·팀 칸 선택·팀 할 일 입력
@@ -1178,10 +1145,6 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
   const [teamSelection, setTeamSelection] = useState<TeamSelection>(INITIAL_TEAM_SELECTION);
   const queue = useQueue();
   const reflect = useReflect();
-  // VOC(2.6단계): 보드·쓰기 상태·화면 선택. 사이드바 'VOC 미배정 N' 으로 열 때마다 vocFocus 를 늘린다
-  const voc = useVocBoard();
-  const vocActions = useVocActions();
-  const [vocSelection, setVocSelection] = useState<VocSelection>(INITIAL_VOC_SELECTION);
   // 메일함(2.10단계 §8): 요약(내비 배지) · 화면 선택 · 바깥에서 고른 메일(view:mail:<키>)
   const mailbox = useMailboxSummary();
   const [mailSelection, setMailSelection] = useState<MailSelection>(INITIAL_MAIL_SELECTION);
@@ -1193,21 +1156,9 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
   const [wikiSearch, setWikiSearch] = useState<WikiSearchSelection>(INITIAL_WIKI_SEARCH);
   const [wikiChanges, setWikiChanges] = useState<WikiChangesSelection>(INITIAL_WIKI_CHANGES);
   const [searchFocus, setSearchFocus] = useState(0);
-  const [vocFocus, setVocFocus] = useState(0);
-  const [vocTarget, setVocTarget] = useState<VocTarget | null>(null);
-  const vocTargetSeq = useRef(0);
-  const doneVocTarget = useCallback((seq: number) => {
-    setVocTarget((prev) => (prev && prev.seq === seq ? null : prev));
-  }, []);
-  // 로그인 대화상자를 띄우라는 바깥 요청(사이드바 'VOC 로그인 필요'·할 일 상세의 [로그인] — 명세 §13). VOC 화면이 띄우면 null 로
-  const [vocLoginRequest, setVocLoginRequest] = useState<number | null>(null);
-  const vocLoginSeq = useRef(0);
-  const doneVocLogin = useCallback((seq: number) => {
-    setVocLoginRequest((prev) => (prev === seq ? null : prev));
-  }, []);
 
   // 사이드바에서 누른 항목(main 이 IPC.focusTask 로 보낸다). 스냅샷보다 먼저 와도 기억해 둔다.
-  // 사이드바 상태 줄의 "반영 N"은 항목 대신 FOCUS_QUEUE_VIEW 를, "VOC"는 FOCUS_VOC_VIEW('view:voc[:<티켓>]')를 보낸다.
+  // 사이드바 상태 줄의 "반영 N"은 항목 대신 FOCUS_QUEUE_VIEW 를 보낸다.
   useEffect(() => {
     const api = getRadar();
     if (!api) return;
@@ -1271,14 +1222,6 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
           if (mailFocusReq.key) openMailTarget(mailFocusReq.key);
           return;
         }
-        const vocFocusReq = parseVocFocus(taskId);
-        if (vocFocusReq) {
-          setPage('voc');
-          setVocFocus((n) => n + 1);
-          if (vocFocusReq.ref) setVocTarget({ ref: vocFocusReq.ref, seq: ++vocTargetSeq.current });
-          if (vocFocusReq.login) setVocLoginRequest(++vocLoginSeq.current);
-          return;
-        }
         // 사이드바에서 누른 항목(팀 할 일 포함)은 내 할 일 탭에서 연다
         setPage('tasks');
         setTasksTab('mine');
@@ -1333,12 +1276,6 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
     },
     [run],
   );
-  const openVocWeb = useCallback(
-    (ticketId: number): void => {
-      void run((api) => api.openVocWeb(ticketId), 'VOC 웹에서 열지 못했습니다.');
-    },
-    [run],
-  );
   /**
    * 할 일 목록의 고른 줄로 초점을 옮긴다(목록이 다시 그려진 뒤). 고른 줄이 아직 없으면(기타 구간이 펴지는 중 등)
    * 몇 프레임 기다리고, 끝내 없으면(고른 항목이 목록에서 빠짐) 목록의 Tab 자리 줄(tabindex=0)로.
@@ -1363,7 +1300,7 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
     };
     afterRender(run);
   };
-  // 위키 폴더가 없으면(점검으로 확인) 할 일 화면 대신 VOC 화면(공개판은 메일)으로 연다 — 사람이 아직 화면을 고르지 않았을 때만
+  // 위키 폴더가 없으면(점검으로 확인) 할 일 화면 대신 메일 화면으로 연다 — 사람이 아직 화면을 고르지 않았을 때만
   const noWiki = wikiMissing(setup.status);
   // (개인 위키가 없어도 팀 위키 할 일로 목록이 있으면 — 2.9단계 §3 — 할 일 화면에 둔다)
   const tasksFailed = state.status === 'error';
@@ -1379,12 +1316,11 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
   // 회신 초안을 만들 수 없는 이유 — 엔진(설정 › AI)이 local 이면 로컬 LLM 준비, 아니면 Claude Code(2.13단계 §E)
   const draftEngine = useDraftEngine();
   const draftMissing = draftUnavailableOf(draftEngine, missingClaude);
-  const me = useMe(voc.board?.me?.name);
+  const me = useMe();
   const unavailable = navAvailability({
     status: setup.status,
     hasSnapshot: !!snapshot,
     personalMissing: snapshot?.personalMissing === true,
-    board: voc.board,
   });
   // 팀 동기화가 켜져 있을 때만 탭을 그린다(꺼져 있으면 지금 화면 그대로 — §4-1)
   const teamOn = teamTasks.supported && (teamSync.status?.enabled === true || (teamTasks.board !== null && teamTasks.board.state !== 'off'));
@@ -1437,10 +1373,9 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         today={today}
         page={page}
         queueCount={queue.items.length}
-        voc={navVocInfo(voc.board)}
         mail={mailbox.supported ? navMailInfo(mailbox.summary) : undefined}
         wiki={wiki.supported && WIKI_MENU_ENABLED ? navWikiInfo(wiki.summary) : undefined}
-        setup={setup.supported ? { problems: setupProblemCount(setup.status, voc.board), wikiMissing: noWiki } : undefined}
+        setup={setup.supported ? { problems: setupProblemCount(setup.status), wikiMissing: noWiki } : undefined}
         knowledge={knowledge.summary && WIKI_MENU_ENABLED ? { pending: knowledge.summary.pending, context: contextInfo !== null } : undefined}
         unavailable={unavailable}
         onPage={choosePage}
@@ -1470,12 +1405,6 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
           me={me}
           // 팀 위키 할 일의 담당 목록으로 나 칸 미리보기를 센다(읽기 전·꺼짐이면 null)
           teamOwners={teamOwnerLists(teamTasks.board)}
-          board={voc.board}
-          onVocLogin={() => {
-            setPage('voc');
-            setVocLoginRequest(++vocLoginSeq.current);
-          }}
-          onVocRefresh={() => void voc.refresh()}
           onDone={() => setPage(noWiki ? NO_WIKI_PAGE : 'tasks')}
           notify={notify}
           today={today}
@@ -1544,7 +1473,6 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
           onTargetDone={doneMailTarget}
           reply={reply}
           claudeMissing={draftMissing}
-          vocBoard={voc.board}
           personalMissing={snapshot?.personalMissing === true || noWiki}
           onOpenFile={openFile}
           onOpenTask={(taskId) => {
@@ -1553,11 +1481,6 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
             setSelection((prev) => ({ id: taskId, index: 0, reveal: prev.reveal + 1 }));
           }}
           onOpenTasks={() => choosePage('tasks')}
-          onOpenVoc={(number) => {
-            setPage('voc');
-            setVocFocus((n) => n + 1);
-            setVocTarget({ ref: number, seq: ++vocTargetSeq.current });
-          }}
           onOpenSetup={() => choosePage('setup')}
           onOpenMailSettings={() => openSettingsTab('mailOut')}
           queueItems={queue.items}
@@ -1570,23 +1493,6 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
               : undefined
           }
           notify={notify}
-        />
-      ) : page === 'voc' ? (
-        <VocView
-          voc={voc}
-          actions={vocActions}
-          today={today}
-          selection={vocSelection}
-          onSelectionChange={setVocSelection}
-          onOpenFile={openFile}
-          onOpenWeb={openVocWeb}
-          notify={notify}
-          focusRequest={vocFocus}
-          target={vocTarget}
-          onTargetDone={doneVocTarget}
-          loginRequest={vocLoginRequest}
-          onLoginRequestDone={doneVocLogin}
-          onOpenSettings={() => openSettingsTab('voc')}
         />
       ) : tab === 'team' ? (
         <TeamTasksView
@@ -1611,19 +1517,13 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
             (noWiki ? (
               <div className="fv-state fv-state--stack" data-testid="wiki-missing">
                 <EmptyState title="위키 폴더가 없어 할 일을 볼 수 없습니다.">
-                  개인 위키(Obsidian 볼트)가 있으면 설정 › 점검에서 폴더를 고르세요. 없으면 {FEATURES.voc ? 'VOC 보드만' : '메일만'} 씁니다.
+                  개인 위키(Obsidian 볼트)가 있으면 설정 › 점검에서 폴더를 고르세요. 없으면 메일만 씁니다.
                 </EmptyState>
                 <div className="fv-state-actions">
                   <button type="button" className="btn btn--secondary" onClick={() => choosePage('setup')}>
                     <IconFolder size={16} />
                     설정
                   </button>
-                  {FEATURES.voc && (
-                    <button type="button" className="btn btn--secondary" onClick={() => choosePage('voc')}>
-                      <IconVoc size={16} />
-                      VOC 보기
-                    </button>
-                  )}
                 </div>
               </div>
             ) : (
@@ -1691,8 +1591,6 @@ function TitleBar({
         ? '업무딸깍'
         : page === 'mail'
       ? '메일'
-      : page === 'voc'
-        ? 'VOC'
         : page === 'search'
           ? '검색'
           : page === 'changes'

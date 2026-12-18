@@ -14,7 +14,6 @@ import {
   mailTaskProblem,
   mailTaskTitle,
   mailTimeLabel,
-  mailVocDone,
   mailboxUnavailable,
   navMailInfo,
   normalizeMessage,
@@ -38,7 +37,6 @@ import {
   type MailKeyContext,
 } from '../../src/renderer/lib/mailbox';
 import { afterMailSendLines, buildMailSendInput, initialReply } from '../../src/renderer/lib/reply';
-import { FEATURES } from '../../src/shared/edition';
 
 const K1 = 'm:0123456789abcdef';
 const K2 = 'm:1111111111111111';
@@ -89,7 +87,7 @@ function mail(over: Partial<MailThreadMail> = {}): MailThreadMail {
 }
 
 function detail(mails: MailThreadMail[], over: Partial<MailThreadDetail> = {}): MailThreadDetail {
-  return { id: 'th:bbbbbbbbbbbb', threadKey: '제목', subject: '제목', mails, links: { tasks: [], voc: [], sent: [] }, ...over };
+  return { id: 'th:bbbbbbbbbbbb', threadKey: '제목', subject: '제목', mails, links: { tasks: [], sent: [] }, ...over };
 }
 
 function summary(over: Partial<MailboxSummary> = {}): MailboxSummary {
@@ -131,9 +129,9 @@ describe('줄 표시', () => {
   });
   it('칩 순서·처리함이면 회신 필요 칩 없음', () => {
     const chips = rowChips(
-      row({ suspicious: true, replyNeeded: true, hasAttachments: true, links: { tasks: 1, voc: 'VOC-2026-0001', replied: 'guess' } }),
+      row({ suspicious: true, replyNeeded: true, hasAttachments: true, links: { tasks: 1, replied: 'guess' } }),
     );
-    expect(chips.map((c) => c.kind)).toEqual(['suspicious', 'reply', 'task', 'voc', 'replied', 'attach']);
+    expect(chips.map((c) => c.kind)).toEqual(['suspicious', 'reply', 'task', 'replied', 'attach']);
     expect(chips.find((c) => c.kind === 'replied')?.label).toBe('회신 추정');
     expect(rowChips(row({ replyNeeded: true, archived: true })).map((c) => c.kind)).toEqual([]);
     expect(rowChips(row({ links: { tasks: 0, replied: 'sent' } }))[0].label).toBe('회신함');
@@ -260,9 +258,8 @@ describe('키보드(§8-4)', () => {
     expect(k('[')).toBe('prevMail');
     expect(k(']')).toBe('nextMail');
   });
-  // 공개판(src/shared/edition.ts)에서 가린 기능
-  it.skipIf(!FEATURES.voc)('입력 칸 밖에서만 글자 단축키, 대화상자·수식키면 아무것도', () => {
-    expect(['r', 'E', 'm', 'u', 'v', 't'].map((c) => k(c))).toEqual(['reply', 'archive', 'replyNeeded', 'unread', 'voc', 'task']);
+  it('입력 칸 밖에서만 글자 단축키, 대화상자·수식키면 아무것도', () => {
+    expect(['r', 'E', 'm', 'u', 't', 'w', 'v'].map((c) => k(c))).toEqual(['reply', 'archive', 'replyNeeded', 'unread', 'task', 'wiki', null]);
     expect(k('r', { editable: true })).toBeNull();
     expect(k('ArrowDown', { editable: true })).toBeNull();
     expect(k('Escape', { editable: true })).toBeNull();
@@ -295,13 +292,10 @@ describe('[할 일로] 입력·동작 막힘', () => {
     expect(mailTaskBlock({ personalMissing: false, supported: true, detail: null, mail: mail({ taskFile: '_private/mgmt/내 할 일.md' }) })).toContain(
       '이미 할 일이 있습니다',
     );
-    const linked = detail([m], { links: { tasks: [{ taskId: 't1', title: '회신', status: 'open' }], voc: [], sent: [] } });
+    const linked = detail([m], { links: { tasks: [{ taskId: 't1', title: '회신', status: 'open' }], sent: [] } });
     expect(mailTaskBlock({ personalMissing: false, supported: true, detail: linked, mail: m })).toBe('이미 할 일이 있습니다(회신).');
-    expect(mailVocDone(mail({ voc: 'VOC-1' }), 'VOC-2')).toBe('VOC-1');
-    expect(mailVocDone(mail(), 'VOC-2')).toBe('VOC-2');
-    expect(mailVocDone(null)).toBeUndefined();
   });
-  it('회신·VOC 작성 칸 열쇠는 할 일 id 와 섞이지 않는다', () => {
+  it('회신 작성 칸 열쇠는 할 일 id 와 섞이지 않는다', () => {
     const key = mailTargetKey('raw/mail/a/2026/b.md');
     expect(mailTargetPath(key)).toBe('raw/mail/a/2026/b.md');
     expect(mailTargetPath('task-123')).toBeNull();

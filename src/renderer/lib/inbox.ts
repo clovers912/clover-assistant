@@ -123,7 +123,7 @@ export function bellLabel(inbox: InboxState | null): string {
 }
 
 /**
- * 사이드바 긴급 띠(§8-2): 안 읽은 긴급(오늘 생겼거나 다시 알린 것)이 있으면 "긴급 2 · VOC SLA 초과 VOC-2026-0104"(가장 새 항목 제목 + 내용 머리),
+ * 사이드바 긴급 띠(§8-2): 안 읽은 긴급(오늘 생겼거나 다시 알린 것)이 있으면 "긴급 2 · 오늘 마감 보고서 제출"(가장 새 항목 제목 + 내용 머리),
  * 내용 숨김이면 "긴급 2". 없으면 null
  */
 export function urgentBand(inbox: InboxState | null, today: string): { count: number; text: string } | null {
@@ -148,7 +148,7 @@ export function toastCountText(inbox: InboxState): string {
 
 /** [이런 알림 끄기] 뒤 알림 띠 문구 */
 export function muteNoticeText(kind: NotifyKind): string {
-  return `${kind === 'vocSla' ? 'VOC SLA' : NOTIFY_KIND_LABEL[kind]} 알림을 껐습니다`;
+  return `${NOTIFY_KIND_LABEL[kind]} 알림을 껐습니다`;
 }
 
 // ---- 설정 › 알림 입력 -------------------------------------------------------
@@ -162,8 +162,6 @@ export const NOTIFY_MODE_LABEL: Record<NotifyMode, string> = {
 /** 설정 줄 이름(§8-4) */
 export const NOTIFY_ROW_LABEL: Record<NotifyKind, string> = {
   due: '오늘 마감 할 일',
-  vocSla: 'VOC SLA 임박·초과',
-  vocAssign: 'VOC 새 배정',
   morning: '아침 요약',
 };
 

@@ -225,19 +225,18 @@ describe('MailboxService', () => {
     svc.relink();
     expect(svc.summary().revision).toBeGreaterThan(rev0);
     const hg = svc.list(ALL).threads[0];
-    expect(hg.links).toEqual({ tasks: 1, voc: 'VOC-2026-0001', replied: 'sent' });
+    expect(hg.links).toEqual({ tasks: 1, replied: 'sent' });
     expect(svc.thread(hg.id)?.links.sent[0]).toMatchObject({ mail: C, origin: 'mailbox' });
   });
 
-  it('VOC·할 일 기록은 연결에 바로 보인다', async () => {
+  it('할 일 기록은 연결에 바로 보인다', async () => {
     const { svc } = setup();
     await svc.start();
     const d = svc.list({ ...ALL, folder: '대륙물산' }).threads[0];
-    svc.markVoc(d.latestKey, { number: 'VOC-2026-0300', ticketId: 300 });
     svc.markTask(d.latestKey, '_private/mgmt/내 할 일.md');
     const row = svc.list({ ...ALL, folder: '대륙물산' }).threads[0];
-    expect(row.links).toEqual({ tasks: 1, voc: 'VOC-2026-0300' });
-    expect(svc.thread(d.id)?.mails[0]).toMatchObject({ voc: 'VOC-2026-0300', taskFile: '_private/mgmt/내 할 일.md' });
+    expect(row.links).toEqual({ tasks: 1 });
+    expect(svc.thread(d.id)?.mails[0]).toMatchObject({ taskFile: '_private/mgmt/내 할 일.md' });
   });
 
   it('쓸 수 없음: raw/mail 없음 → noMailDir, 생기면 감시가 다시 색인', async () => {

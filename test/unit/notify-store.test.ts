@@ -29,13 +29,13 @@ function tempDir(): string {
 function item(createdAt: Date, over: Partial<StoredItem> = {}): StoredItem {
   return {
     id: newItemId(),
-    key: 'voc:1:sla-warning',
-    family: 'voc:1:sla',
-    kind: 'vocSla',
+    key: 'task:c:a:due-today',
+    family: 'task:c:a:due:2026-09-23',
+    kind: 'due',
     grade: 'urgent',
-    title: 'VOC SLA 임박',
-    body: 'VOC-1 · 제목',
-    target: 'view:voc:VOC-1',
+    title: '오늘 마감',
+    body: '보고서 제출',
+    target: 'c:a',
     createdAt: createdAt.toISOString(),
     readAt: null,
     toastAt: null,
@@ -55,9 +55,8 @@ describe('NotifyStore', () => {
     expect(store.load(now)).toEqual(emptyNotifyState());
     const st = emptyNotifyState();
     st.items.push(item(now));
-    st.families['voc:1:sla'] = { rank: 1, at: now.toISOString() };
+    st.families['task:c:a:due:2026-09-23'] = { rank: 1, at: now.toISOString() };
     st.morning = '2026-09-23';
-    st.vocMine = { meId: 101, ids: [1004], at: now.toISOString() };
     store.save(st, now);
     expect(fs.readdirSync(dir)).toEqual([NOTIFY_FILE]);
     expect(store.load(now)).toEqual(st);
@@ -85,22 +84,22 @@ describe('NotifyStore', () => {
     expect(warnings[0]).toMatch(/깨져/);
   });
 
-  it('모양이 틀린 칸·항목은 버린다', () => {
+  it('모양이 틀린 칸·항목은 버린다 — 지금 없는 종류(옛 VOC 알림 vocSla 등)의 항목과 모르는 칸(옛 vocMine)도', () => {
     const now = at('2026-09-23T09:00');
     const st = normalizeNotifyState({
-      items: [item(now), { id: 'x', key: 1 }, { ...item(now), kind: 'mail' }],
+      items: [item(now), { id: 'x', key: 1 }, { ...item(now), kind: 'mail' }, { ...item(now), kind: 'vocSla' }],
       families: { a: { rank: 1, at: now.toISOString() }, b: { rank: 'x' } },
       morning: '9/23',
       toasts: [now.toISOString(), 'nope'],
       pending: { itemIds: [], since: now.toISOString() },
-      vocMine: { meId: '101' },
+      vocMine: { meId: 101, ids: [1004], at: now.toISOString() },
     });
     expect(st.items).toHaveLength(1);
     expect(Object.keys(st.families)).toEqual(['a']);
     expect(st.morning).toBeNull();
     expect(st.toasts).toHaveLength(1);
     expect(st.pending).toBeNull();
-    expect(st.vocMine).toBeNull();
+    expect('vocMine' in st).toBe(false);
   });
 });
 
@@ -143,14 +142,14 @@ describe('시험 기록 파일(§7-3)', () => {
       keys: ['task:c:abc:due-today'],
       target: 'c:abc',
     });
-    appendNotifyLog(dir, { at: '2026-09-23T14:05:00', title: 'VOC 새 배정', body: 'VOC-1 · a', kinds: ['vocAssign'], keys: ['k'], target: 'view:voc:VOC-1' });
+    appendNotifyLog(dir, { at: '2026-09-23T14:05:00', title: '오늘 요약', body: '지남 1', kinds: ['morning'], keys: ['k'], target: 'view:tasks' });
     const lines = fs.readFileSync(path.join(dir, NOTIFY_LOG_FILE), 'utf8').split('\n');
     expect(lines).toHaveLength(3);
     expect(lines[2]).toBe('');
     expect(lines[0]).toBe(
       '{"at":"2026-09-23T14:00:00","title":"오늘 마감","body":"보고서","kinds":["due"],"keys":["task:c:abc:due-today"],"target":"c:abc"}',
     );
-    expect(JSON.parse(lines[1])).toMatchObject({ kinds: ['vocAssign'] });
+    expect(JSON.parse(lines[1])).toMatchObject({ kinds: ['morning'] });
   });
 });
 
@@ -161,12 +160,11 @@ describe('2.12단계 — notifications.json v2(§7-1)', () => {
     const v1 = {
       version: 1,
       items: [{ ...item(now), snoozeUntil: undefined, snooze: undefined, remindedAt: undefined }],
-      families: { 'voc:1:sla': { rank: 1, at: now.toISOString() } },
+      families: { 'task:c:a:due:2026-09-23': { rank: 1, at: now.toISOString() } },
       morning: '2026-09-23',
       toasts: [now.toISOString()],
       lastToastAt: now.toISOString(),
       pending: null,
-      vocMine: null,
     };
     fs.writeFileSync(path.join(dir, NOTIFY_FILE), JSON.stringify(v1), 'utf8');
     const store = new NotifyStore(dir);
@@ -221,7 +219,7 @@ describe('2.12단계 — notifications.json v2(§7-1)', () => {
       at: '2026-09-23T09:10:00',
       title: 't',
       body: 'b',
-      kinds: ['vocSla'],
+      kinds: ['due'],
       keys: ['k'],
       target: 'view:inbox',
       toastId: 't_abcdefghijkl',

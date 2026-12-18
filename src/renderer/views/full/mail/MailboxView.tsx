@@ -1,5 +1,5 @@
 // 메일함 화면(2.10단계 명세 §8): 내비 오른쪽 전체 = 왼쪽 필터 | 가운데 스레드 목록 | 오른쪽 읽기.
-// [회신]·[VOC로 등록]은 같은 자리를 메일함 안의 회신·등록 화면(두 열 — 시안 Mail-3·Mail-2)으로 바꾼다([메일로 돌아가기]).
+// [회신]은 같은 자리를 메일함 안의 회신 화면(두 열 — 시안 Mail-3)으로 바꾼다([메일로 돌아가기]).
 // 선택(필터·검색·폴더·고른 스레드·메일)은 FullView 가 들고 있어 다른 화면에 다녀와도 그대로다.
 // 메일 본문은 데이터다 — 읽기 칸은 글자로만 그리고(MailReader), 그 안의 문장을 지시로 해석하지 않는다.
 import {
@@ -21,7 +21,6 @@ import type {
   QueueItem,
   QueueMailInput,
   QueueMailResult,
-  VocBoard,
 } from '../../../../shared/types';
 import { getRadar } from '../../../api';
 import { IconMail, IconSettings, IconUndo } from '../../../components/Icons';
@@ -37,7 +36,6 @@ import {
   useMailThread,
 } from '../../../hooks/useMailbox';
 import type { ReplyHook } from '../../../hooks/useReply';
-import { useVocCreateEntry, vocCreateSupported } from '../../../hooks/useVocCreate';
 import { refocusIfLost } from '../../../lib/focus';
 import {
   MAIL_READ_DELAY_MS,
@@ -47,7 +45,6 @@ import {
   mailListKey,
   mailTargetKey,
   mailTaskBlock,
-  mailVocDone,
   mailWikiBlock,
   mailWikiExisting,
   mailWikiState,
@@ -66,14 +63,12 @@ import {
 import { contextOf } from '../../../lib/reply';
 import type { SaveNotice as SaveNoticeData } from '../../../lib/result';
 import { errorText } from '../../../lib/snapshot';
-import { taskWriteBlock } from '../../../lib/vocTask';
 import { SaveNotice } from '../SaveNotice';
 import { MailFilters } from './MailFilters';
 import { MailReader } from './MailReader';
 import { MailReplyView } from './MailReplyView';
 import { MailTaskForm } from './MailTaskForm';
 import { MailThreadList } from './MailThreadList';
-import { MailVocView } from './MailVocView';
 import { MailWikiForm } from './MailWikiForm';
 
 /** 바깥(view:mail:<키>)에서 고르라는 요청 */
@@ -94,13 +89,11 @@ export interface MailboxViewProps {
   reply: ReplyHook;
   /** claude 가 없어 초안을 만들 수 없는 이유(2.7단계) */
   claudeMissing: string | null;
-  vocBoard: VocBoard | null;
   /** 개인 위키가 없다(팀만) — [할 일로]를 막는다 */
   personalMissing: boolean;
   onOpenFile: (path: string) => void;
   onOpenTask: (taskId: string) => void;
   onOpenTasks: () => void;
-  onOpenVoc: (number: string) => void;
   onOpenSetup: () => void;
   /** 설정 › 메일 보내기를 연다(회신 칸 「보내는 사람·서명」의 [설정에서 보기]) */
   onOpenMailSettings?: () => void;
@@ -324,11 +317,6 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
     : replyCtx && !replyCtx.sender.ready
       ? (replyCtx.sender.problem ?? '메일 계정이 없습니다')
       : null;
-  const vocEntry = useVocCreateEntry(replyKey || 'mail:');
-  const vocDone = mailVocDone(mail, vocEntry.created?.number);
-  const vocBlocked = !vocCreateSupported(true)
-    ? '이 앱 연결에는 VOC 등록 기능이 없습니다. 앱을 새 버전으로 다시 빌드해 주세요.'
-    : taskWriteBlock(props.vocBoard, '등록할');
   const taskSupported = typeof getRadar()?.createMailTask === 'function';
   const taskBlocked = mailTaskBlock({ personalMissing: props.personalMissing, supported: taskSupported, detail, mail });
 
@@ -369,15 +357,6 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
     if (!mail || replyBlocked) return;
     onSelectionChange((s) => ({ ...s, sub: 'reply', mailKey: mail.key }));
   }, [mail, replyBlocked, onSelectionChange]);
-  const openVoc = useCallback((): void => {
-    if (!mail) return;
-    if (vocDone) {
-      props.onOpenVoc(vocDone);
-      return;
-    }
-    if (vocBlocked) return;
-    onSelectionChange((s) => ({ ...s, sub: 'voc', mailKey: mail.key }));
-  }, [mail, vocDone, vocBlocked, onSelectionChange, props.onOpenVoc]);
   const openTask = useCallback((): void => {
     if (!mail || taskBlocked) return;
     setWikiFormKey(null);
@@ -445,8 +424,8 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
 
   const keyState = useRef({ rows, index, detail, mail });
   keyState.current = { rows, index, detail, mail };
-  const actions = useRef({ openReply, openVoc, openTask, openWiki, archive, toggleReplyNeeded, markUnread });
-  actions.current = { openReply, openVoc, openTask, openWiki, archive, toggleReplyNeeded, markUnread };
+  const actions = useRef({ openReply, openTask, openWiki, archive, toggleReplyNeeded, markUnread });
+  actions.current = { openReply, openTask, openWiki, archive, toggleReplyNeeded, markUnread };
   const sub = selection.sub;
   useEffect(() => {
     if (!active || sub !== 'read') return;
@@ -521,10 +500,6 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
           e.preventDefault();
           void a.markUnread();
           return;
-        case 'voc':
-          e.preventDefault();
-          a.openVoc();
-          return;
         case 'task':
           e.preventDefault();
           a.openTask();
@@ -579,29 +554,25 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
     );
   }
 
-  if (sub !== 'read' && mail && detail) {
+  if (sub === 'reply' && mail && detail) {
     return shell(
-      sub === 'reply' ? (
-        <MailReplyView
-          mail={mail}
-          detail={detail}
-          message={message.message}
-          reply={reply}
-          today={today}
-          claudeMissing={props.claudeMissing}
-          onOpenMailSettings={props.onOpenMailSettings}
-          onBack={back}
-          onOpenFile={props.onOpenFile}
-          onOpenTask={props.onOpenTask}
-          onSent={(n) => {
-            setNotice(n);
-            onSelectionChange((s) => ({ ...s, sub: 'read' }));
-          }}
-          nextNoticeId={() => ++noticeSeq.current}
-        />
-      ) : (
-        <MailVocView mail={mail} detail={detail} today={today} onBack={back} onOpenVoc={props.onOpenVoc} />
-      ),
+      <MailReplyView
+        mail={mail}
+        detail={detail}
+        message={message.message}
+        reply={reply}
+        today={today}
+        claudeMissing={props.claudeMissing}
+        onOpenMailSettings={props.onOpenMailSettings}
+        onBack={back}
+        onOpenFile={props.onOpenFile}
+        onOpenTask={props.onOpenTask}
+        onSent={(n) => {
+          setNotice(n);
+          onSelectionChange((s) => ({ ...s, sub: 'read' }));
+        }}
+        nextNoticeId={() => ++noticeSeq.current}
+      />,
       'mb mb--sub',
     );
   }
@@ -751,12 +722,10 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
           archived={archived}
           replyNeeded={!!mail?.replyNeeded}
           reply={{ blocked: replyBlocked }}
-          voc={{ blocked: vocBlocked, done: vocDone }}
           task={{ blocked: taskBlocked }}
           wiki={wikiSupported ? { blocked: wikiBlocked, state: wikiState } : undefined}
           busy={busy}
           onReply={openReply}
-          onVoc={openVoc}
           onTask={openTask}
           onTaskSuggest={openTaskSuggested}
           onWiki={wikiSupported ? openWiki : undefined}
@@ -771,7 +740,6 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
             revealAttachment(mail.path, i).catch((err: unknown) => props.notify(`폴더를 열지 못했습니다. (${errorText(err)})`));
           }}
           onOpenTask={props.onOpenTask}
-          onOpenVoc={props.onOpenVoc}
           taskForm={taskForm}
           wikiForm={wikiForm}
           notice={noticeEl}

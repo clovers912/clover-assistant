@@ -1,5 +1,5 @@
 // 할 일 화면의 「팀 전체」 탭(2.9단계 명세 §4-1): 내비 오른쪽 전체 = 머리(탭 · 합계) | 담당 칸 목록 | 고른 칸의 할 일 | 상세 + 팀 할 일 입력.
-// VOC 보드처럼 세 열이다. 칸·고른 할 일은 FullView 가 메모리에 들고 있다(탭·화면을 오가도 그대로).
+// 세 열이다. 칸·고른 할 일은 FullView 가 메모리에 들고 있다(탭·화면을 오가도 그대로).
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import type { Task, TeamLane, TeamTaskBoard } from '../../../shared/types';
 import { IconTicket, IconUser } from '../../components/Icons';

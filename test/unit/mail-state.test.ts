@@ -8,6 +8,7 @@ import {
   MAIL_STATE_FILE,
   MailStateStore,
   mailFlags,
+  parseMailStateFile,
   pruneMailState,
   type MailStateFile,
 } from '../../src/main/mail/mailState';
@@ -100,15 +101,27 @@ describe('MailStateStore', () => {
     expect(reread.mark(K1)?.read).toBe(NOW.toISOString());
   });
 
-  it('VOC·할 일 기록', () => {
+  it('할 일 기록', () => {
     const dir = dataDir();
     const store = new MailStateStore(dir, { now: () => NOW });
-    store.setVoc(K1, { number: 'VOC-2026-0100', ticketId: 100 }, 'raw/mail/a/2026/x.md');
-    store.setTask(K1, '_private/mgmt/내 할 일.md');
+    store.setTask(K1, '_private/mgmt/내 할 일.md', 'raw/mail/a/2026/x.md');
     const m = new MailStateStore(dir, { now: () => NOW }).mark(K1);
-    expect(m?.voc).toEqual({ number: 'VOC-2026-0100', ticketId: 100, at: NOW.toISOString() });
     expect(m?.task?.file).toBe('_private/mgmt/내 할 일.md');
     expect(m?.path).toBe('raw/mail/a/2026/x.md');
+  });
+
+  it('옛 파일의 voc 표시(VOC 등록 기록)는 읽을 때 버리고, voc 만 있던 항목은 지운다', () => {
+    const at = NOW.toISOString();
+    const st = parseMailStateFile({
+      version: 1,
+      baselineAt: at,
+      mails: {
+        [K1]: { read: at, voc: { number: 'VOC-2026-0100', ticketId: 100, at } },
+        [K2]: { voc: { number: 'VOC-2026-0101', ticketId: 101, at } },
+      },
+    });
+    expect(st?.mails[K1]).toEqual({ read: at });
+    expect(st?.mails[K2]).toBeUndefined();
   });
 
   it('깨진 파일은 mail-state.broken-<시각>.json 으로 옮기고 새로 시작', () => {

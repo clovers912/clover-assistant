@@ -27,16 +27,13 @@ export interface TaskAnchor {
 }
 
 export interface Task {
-  /** 안정 ID. 큐레이션 항목 'i:'+sha1(제목) 앞 12자, 체크박스 'c:'+sha1(파일|핵심문구) 앞 12자, VOC 'v:'+티켓 내부 id. */
+  /** 안정 ID. 큐레이션 항목 'i:'+sha1(제목) 앞 12자, 체크박스 'c:'+sha1(파일|핵심문구) 앞 12자. */
   id: string;
   /**
    * curated = _todo-sync/items.json 항목, checkbox = 위키 체크박스에서 새로 잡은 항목,
-   * voc = 내가 담당인 진행 중 VOC 티켓(2.6단계 §5 — 위키에 줄이 없다. 처리 결과 저장·반영 대기열 대상이 아니다),
    * team = 동기화된 팀 위키 사본의 체크박스 줄(2.9단계 §3 — id 는 't:'. 처리 결과 저장·반영 대기열 대상이 아니다 — 팀 할 일 저장으로)
    */
-  source: 'curated' | 'checkbox' | 'voc' | 'team';
-  /** source 가 voc 일 때 티켓 정보 */
-  voc?: TaskVocInfo;
+  source: 'curated' | 'checkbox' | 'team';
   /** source 가 team 일 때 문서·담당(file·line·rawLine 은 팀 사본 기준) */
   team?: TaskTeamInfo;
   /** 표시 제목. 체크박스는 필드·태그·상태 표식(🔴 등)·링크 괄호를 걷어낸 문장 */
@@ -132,7 +129,7 @@ export interface Snapshot {
    */
   partial: boolean;
   /**
-   * 개인 위키가 없어 빈 개인 스냅샷에 팀 위키 할 일(과 내 VOC)만 합친 것(2.9단계 §3 — 팀 동기화가 켜졌을 때만).
+   * 개인 위키가 없어 빈 개인 스냅샷에 팀 위키 할 일만 합친 것(2.9단계 §3 — 팀 동기화가 켜졌을 때만).
    * 화면은 목록 머리에 "개인 위키 없음 — 팀 위키 할 일만 봅니다" 한 줄을 보인다
    */
   personalMissing?: true;
@@ -476,8 +473,6 @@ export type MailFilter = 'all' | 'unread' | 'replyNeeded' | 'archived';
 export interface MailRowLinks {
   /** 연결된 할 일 수(열린 할 일 + 메일함에서 만든 줄) */
   tasks: number;
-  /** VOC 번호(할 일 줄의 [voc::] 또는 메일함 등록) */
-  voc?: string;
   /** sent = 이 앱에서 회신을 보냄 · guess = 내 메모에 늦은 사본이 있음(회신 추정) */
   replied?: 'sent' | 'guess';
   /** 2.14: 스레드에 위키 반영 대기·반영 중 메일이 있으면 queued, 아니면 반영된 메일이 있으면 done */
@@ -602,8 +597,6 @@ export interface MailThreadMail {
   unread: boolean;
   replyNeeded: boolean;
   archived: boolean;
-  /** 이 메일로 만든 VOC(메일함 등록) */
-  voc?: string;
   /** 이 메일에서 [할 일로] 만든 줄의 파일 */
   taskFile?: string;
   problem?: string;
@@ -615,8 +608,6 @@ export interface MailThreadMail {
 export interface MailThreadLinks {
   /** 연결된 열린 할 일(task.mail 경로 또는 task.thread) */
   tasks: { taskId: string; title: string; status: TaskStatus; mail?: string }[];
-  /** VOC 번호(할 일 줄의 [voc::] · 메일함 등록) */
-  voc: string[];
   /** 이 앱에서 보낸 회신(스레드 메일 경로로) — 최근 것부터 */
   sent: { at: string; to: string[]; subject: string; mail: string; origin?: 'mailbox' }[];
   /** 회신 추정 — 가장 최근 받은 메일 뒤의 내 사본 date(ISO) */
@@ -687,8 +678,6 @@ export interface MailAnalysis {
   due?: string;
   /** 할 일 후보 — [할 일로] 입력 칸을 채운다 */
   task?: { title: string; due?: string };
-  /** VOC 후보 */
-  voc?: { reason: string };
 }
 
 export interface MailAnalysisView {
@@ -743,17 +732,6 @@ export interface SendMailReplyOutput {
   warnings: string[];
 }
 
-/** 메일 → VOC 등록 작성 칸(§7-2). taskId 가 있으면 연결된 할 일 하나 — 화면은 기존 createVocTicket 으로 */
-export type MailVocCreateContext = Omit<VocCreateContext, 'taskId'> & {
-  mail: string;
-  taskId?: string;
-  /** 같은 스레드의 다른 메일로 만든 티켓 번호(사실 표시만) */
-  threadVoc?: string[];
-};
-
-/** 메일만으로 VOC 등록(§7-2) — VocCreateInput 에서 taskId 대신 path */
-export type MailVocCreateInput = Omit<VocCreateInput, 'taskId'> & { path: string };
-
 /** [할 일로](§7-3) */
 export interface CreateMailTaskInput {
   path: string;
@@ -773,354 +751,6 @@ export interface CreateMailTaskOutput {
   warnings: string[];
 }
 
-// ---- 2.6단계: VOC 담당자별 보드 (docs/stage2.6-contract.md) -----------------------
-
-/** VOC 할 일(Task.source 'voc')의 티켓 정보 */
-export interface TaskVocInfo {
-  /** 티켓 내부 id(모든 voc-cli 명령의 <id>) */
-  id: number;
-  /** VOC-2026-0001 */
-  number: string;
-  /** VOC 상태 원문(new·assigned·in_progress·pending …) */
-  status: string;
-  priority?: string;
-  slaStatus?: VocSlaStatus;
-  systemName?: string;
-}
-
-export type VocSlaStatus = 'normal' | 'warning' | 'exceeded';
-
-/** 진행 중 VOC 티켓 한 건(TicketDto 를 앱 모양으로 — §2-1). 시각은 UTC ISO, 날짜는 KST YYYY-MM-DD */
-export interface VocTicket {
-  id: number;
-  number: string;
-  title: string;
-  status: string;
-  priority?: string;
-  customerId?: number;
-  customer?: string;
-  /** 시스템 코드(SYS0048 등) */
-  system?: string;
-  systemName?: string;
-  assigneeId?: number;
-  assigneeName?: string;
-  createdAt: string;
-  updatedAt?: string;
-  lastReplyAt?: string;
-  /** 고객 완료희망일(KST 날짜) */
-  customerDue?: string;
-  /** ICT 예상완료일(KST 날짜) */
-  ictDue?: string;
-  slaStatus?: VocSlaStatus;
-  /** 해결 목표(분) */
-  slaResolutionTarget?: number;
-  replyCount?: number;
-  requesterName?: string;
-  requestType?: string;
-  /** 요청 내용(HTML 을 글자로 편 것, 4,000자까지) */
-  text: string;
-  /** 접수일(KST)부터 오늘까지 달력일 */
-  ageDays: number;
-  /** 접수일부터 오늘까지 영업일(주말·공휴일 제외) */
-  ageBusinessDays: number;
-  /** 고객사·시스템의 위키 문서(볼트 기준 경로, 있으면) */
-  customerPage?: string;
-  systemPage?: string;
-}
-
-export interface VocMember {
-  id: number;
-  name: string;
-  email?: string;
-  department?: string;
-}
-
-export interface VocLaneSummary {
-  total: number;
-  slaExceeded: number;
-  slaWarning: number;
-  p1: number;
-  /** 가장 오래된 건의 경과 달력일(없으면 없음) */
-  oldestDays?: number;
-}
-
-export interface VocLane {
-  /** 'unassigned' 또는 'user:<id>' */
-  key: string;
-  label: string;
-  /** 사람 칸이면 그 사람 */
-  member?: VocMember;
-  /** 나의 칸인가 */
-  me?: boolean;
-  tickets: VocTicket[];
-  summary: VocLaneSummary;
-}
-
-/** loading 처음 · ok · stale 마지막 보드 + 새로 받기 실패 · login 로그인 필요 · unavailable 서버·실행 문제 · notConfigured jar·java 없음 */
-export type VocBoardState = 'loading' | 'ok' | 'stale' | 'login' | 'unavailable' | 'notConfigured';
-
-export interface VocBoard {
-  state: VocBoardState;
-  /** ok 가 아닐 때 사람이 읽는 문장 */
-  message?: string;
-  /** 마지막으로 목록을 받은 시각(ISO) */
-  fetchedAt?: string;
-  /** 미배정 칸이 맨 앞, 그다음 나, 팀원(설정 순서) */
-  lanes: VocLane[];
-  totals: { team: number; unassigned: number; slaExceeded: number; slaWarning: number };
-  /** 나(찾았으면) */
-  me?: VocMember;
-  /**
-   * 목록은 받았는데 나를 찾지 못했다(whoami 이메일·SMTP 주소가 user list 에 없고 설정에서도 고르지 않음) — 내 담당 VOC 할 일이 없고,
-   * 팀원도 고르지 않았으면 팀·팀 시스템을 정하지 못해 칸이 비어 보인다. 화면은 설정에서 나를 고르라고 안내한다
-   */
-  meMissing?: boolean;
-  /** VOC 웹 주소(https://<호스트>) — [VOC 에서 열기] 에 쓴다. 모르면 없음 */
-  webBase?: string;
-  /** state 가 login 일 때 안내할 명령 */
-  loginCommand?: string;
-  /** state 가 login 일 때 로그인 대화상자의 아이디 기본값(설정 loginId → 앞서 whoami 로 안 로그인 ID). 모르면 없음 */
-  loginId?: string;
-}
-
-export interface VocReply {
-  id: number;
-  authorName?: string;
-  /** internal · customer 등 */
-  authorType?: string;
-  createdAt: string;
-  /** 글자로 편 내용 */
-  text: string;
-}
-
-export interface VocTicketDetail {
-  ticket: VocTicket;
-  replies: VocReply[];
-  /** 요청·답변 첨부(명세 §14 — ticket get 의 attachments[]·replies[].attachments[]) */
-  attachments?: VocAttachment[];
-  /** 고객 메일 받는 사람 기본값(customerEmails, 없으면 customerEmail) */
-  customerEmails?: string[];
-}
-
-/** 첨부 한 개(AttachmentDto). fileName 은 서버 값 — 글자로만 보인다 */
-export interface VocAttachment {
-  id: number;
-  fileName: string;
-  /** 바이트(모르면 없음) */
-  fileSize?: number;
-  uploadedAt?: string;
-  /** 요청(티켓) 첨부면 없음, 답변 첨부면 그 답변 */
-  replyId?: number;
-  replyAuthor?: string;
-}
-
-/** 작업시간 한 건(WorkLogDto) */
-export interface VocWorkLog {
-  id: number;
-  userId?: number;
-  userName?: string;
-  /** YYYY-MM-DD */
-  workDate: string;
-  hours: number;
-  note?: string;
-  /** UTC(Z 없는 ISO 그대로) */
-  createdAt?: string;
-}
-
-/** 고객 메일 발송 기록 한 건(TicketEmailLogDto) */
-export interface VocEmailLog {
-  id: number;
-  sentByName?: string;
-  to: string[];
-  cc: string[];
-  subject?: string;
-  /** sent · failed */
-  status?: string;
-  /** resolved · progress · assignment … */
-  emailType?: string;
-  sentAt?: string;
-}
-
-/** V4 쓰기(명세 §14): 작업시간 넣기·지우기, 해결·완료·재오픈, 고객 메일 */
-export type VocWorkKind = 'worklogAdd' | 'worklogDelete' | 'resolve' | 'close' | 'reopen' | 'email';
-
-export interface VocWorkInput {
-  /** 대화상자(입력)마다 새 UUID. 같은 값은 두 번 실행하지 않는다 */
-  actionId: string;
-  kind: VocWorkKind;
-  ticketId: number;
-  /** 확인 대화상자가 보인 지금 상태(해결·완료·재오픈·메일) — main 이 쓰기 직전 다시 읽어 다르면 실행하지 않는다 */
-  expectedStatus?: string;
-  /** worklogAdd, 또는 해결·완료에서 작업시간이 0건일 때 함께 넣을 것 */
-  worklog?: { hours: number; date: string; note: string };
-  /** worklogDelete */
-  workLogId?: number;
-  /** email, 또는 resolve 를 고객 메일(--resolve)로 할 때. 주소는 '이름 <주소>' 가 아닌 주소만 */
-  email?: { to: string[]; cc: string[]; replyIds: number[] };
-}
-
-export interface VocWorkResult {
-  ok: boolean;
-  /** 사람이 읽는 결과 문장 */
-  message: string;
-  /** 바뀐 티켓(알면) */
-  ticket?: VocTicket;
-  /** 쓰기 뒤 새로 읽은 작업시간 */
-  workLogs?: VocWorkLog[];
-  /** 메일 뒤 새로 읽은 발송 기록 */
-  emailLogs?: VocEmailLog[];
-  /** 해결·완료되어 보드에서 빠졌다(화면은 [재오픈]을 알림에 둔다) */
-  done?: boolean;
-}
-
-/** 첨부 받기: preview = 이미지 [보기], download = [내려받기] */
-export interface VocFileInput {
-  ticketId: number;
-  fileId: number;
-  mode: 'preview' | 'download';
-}
-
-export interface VocFileResult {
-  fileId: number;
-  /** voc-cli 가 거른 저장 이름 */
-  fileName: string;
-  size: number;
-  /** 이미지 [보기]면 data:image/…;base64,… */
-  dataUrl?: string;
-  /** 내려받은 파일을 [열기]로 열 수 있는가(허용 확장자) */
-  canOpen: boolean;
-}
-
-/** 내려받은 첨부 열기: open = 기본 프로그램(허용 확장자만), reveal = 폴더에서 보기 */
-export interface VocFileOpenInput {
-  ticketId: number;
-  fileId: number;
-  how: 'open' | 'reveal';
-}
-
-export interface VocCode {
-  code: string;
-  name: string;
-  /** 시스템 선택지: 이 시스템이 나온 진행 중 티켓의 고객사 id(작성 칸이 고른 고객사의 시스템을 앞에 둔다) */
-  customerIds?: number[];
-}
-
-export interface VocCustomer {
-  id: number;
-  name: string;
-}
-
-/** 설정·등록 화면의 선택지 */
-export interface VocDirectory {
-  users: VocMember[];
-  systems: VocCode[];
-  requestTypes: VocCode[];
-  customers: VocCustomer[];
-  me?: VocMember;
-}
-
-export interface VocSettings {
-  /** 팀원 user id(비면 나와 같은 부서) */
-  memberIds: number[];
-  /** 나(비면 whoami 이메일로 찾음) */
-  myId?: number;
-  /** 팀 시스템 코드(비면 팀원 담당 티켓의 시스템) */
-  systems: string[];
-  /** 미배정 칸에 팀 시스템 밖 티켓도 보이기 */
-  showAllUnassigned: boolean;
-  /** 받는 주기(분, 5~60) */
-  pollMinutes: number;
-  /** VOC 백엔드 주소(`https://호스트:포트`, 비면 기본 https://voc.acme.test:11300 — 명세 §15) */
-  apiUrl?: string;
-  /** voc-cli jar 위치(절대경로). 앱이 VOC API 를 직접 부르므로 WIKI_RADAR_VOC_CLI 로 voc-cli 를 쓸 때만 본다(설정 화면에는 없다) */
-  jarPath?: string;
-  /** 로그인 대화상자의 '아이디 기억'(명세 §13). 비밀번호는 어디에도 저장하지 않는다. 설정 대화상자의 [저장]은 이 값을 바꾸지 않는다 */
-  loginId?: string;
-}
-
-/** 앱 안 로그인(명세 §13) — main 은 voc-cli login 에 비밀번호를 표준입력으로만 넘기고 쓴 뒤 버린다 */
-export interface VocLoginInput {
-  loginId: string;
-  password: string;
-  /** 성공하면 아이디를 설정(loginId)에 기억한다. false 면 기억한 아이디를 지운다 */
-  remember: boolean;
-}
-
-export interface VocLoginResult {
-  ok: boolean;
-  /** 사람이 읽는 결과 문장(비밀번호는 들어가지 않는다) */
-  message: string;
-}
-
-export type VocActionKind = 'assign' | 'ictDue' | 'priority' | 'status' | 'reply';
-
-/**
- * 확인 대화상자가 보여 준 그 티켓의 지금 값. main 은 쓰기 직전에 VOC 에서 티켓을 다시 읽어(ticket get) 이 값과 다르면 실행하지 않는다
- * (그사이 다른 사람이 VOC 웹에서 바꾼 것을 덮지 않게). 없는 키는 보드의 값과 비교한다. null = 없음(미배정·우선순위 없음·날짜 없음)
- */
-export interface VocActionExpected {
-  status?: string;
-  assigneeId?: number | null;
-  priority?: string | null;
-  ictDue?: string | null;
-}
-
-export interface VocActionInput {
-  /** 동작마다 새 UUID. 같은 값은 두 번 실행하지 않는다 */
-  actionId: string;
-  kind: VocActionKind;
-  ticketId: number;
-  /** assign: user id(문자열 숫자) · ictDue: YYYY-MM-DD 또는 ''(지우기) · priority: P1|P2|P3 · status: in_progress|pending · reply: 내용 */
-  value: string;
-  /** 확인 대화상자가 보인 지금 값(답변 밖 동작) */
-  expected?: VocActionExpected;
-}
-
-export interface VocActionResult {
-  ok: boolean;
-  /** 사람이 읽는 결과 문장 */
-  message: string;
-  /** 바뀐 티켓(성공하고 결과를 받았으면) */
-  ticket?: VocTicket;
-}
-
-/** 메일 할 일 → VOC 등록 작성 칸 기본값(§6) */
-export interface VocCreateContext {
-  taskId: string;
-  /** 이미 등록했으면 그 번호(할 일 줄의 [voc:: ]) */
-  existing?: string;
-  title: string;
-  description: string;
-  customerId?: number;
-  system?: string;
-  requestType: string;
-  priority: string;
-  directory: VocDirectory;
-}
-
-export interface VocCreateInput {
-  /** 작성 칸마다 새 UUID */
-  createId: string;
-  taskId: string;
-  title: string;
-  description: string;
-  customerId: number;
-  system: string;
-  requestType: string;
-  priority: string;
-  assigneeId?: number;
-}
-
-export interface VocCreateResult {
-  ticketId: number;
-  number: string;
-  /** 할 일 줄에 [voc:: ] 를 붙였는가 */
-  lineUpdated: boolean;
-  /** 붙이지 못했으면 그 이유(티켓은 만들어졌다) */
-  lineError?: string;
-  warnings: string[];
-}
-
 // ---- 2.7단계: 처음 실행 점검(docs/stage2.7-contract.md) ---------------------------------
 
 /**
@@ -1129,7 +759,7 @@ export interface VocCreateResult {
  */
 export type WikiSource = 'env' | 'settings' | 'default' | 'none';
 
-/** 이 PC 에서 쓸 수 있는 기능 점검(main 이 부를 때마다 새로 본다). VOC 로그인은 renderer 가 VOC 보드로 본다 */
+/** 이 PC 에서 쓸 수 있는 기능 점검(main 이 부를 때마다 새로 본다) */
 export interface SetupStatus {
   wiki: {
     /** 폴더가 있는가(없으면 할 일·반영 대기·메일 회신을 쓸 수 없다) */
@@ -1239,21 +869,19 @@ export interface TeamSyncInput {
 
 // ---- 2.9단계: 설정 › 나(docs/stage2.9-contract.md §4-4·§9)
 
-/** 설정 › 나: 팀 위키 담당과 비교할 내 이름과 다른 표기. 이름이 없으면 VOC 로그인 이름을 쓴다 */
+/** 설정 › 나: 팀 위키 담당과 비교할 내 이름과 다른 표기 */
 export interface MeSettings {
   name?: string;
   aliases: string[];
 }
 
-/** 나의 첫 이름이 어디서 왔나: settings 설정 · voc VOC 로그인 이름 · none 없음 */
-export type MeSource = 'settings' | 'voc' | 'none';
+/** 나의 첫 이름이 어디서 왔나: settings 설정 · none 없음 */
+export type MeSource = 'settings' | 'none';
 
 /** getMe·saveMe 결과 */
 export interface MeInfo {
   settings: MeSettings;
-  /** VOC 보드가 찾은 내 이름(로그인했을 때만) */
-  vocName?: string;
-  /** 지금 쓰는 나의 이름들(설정 이름 또는 VOC 이름 + 다른 표기, 같은 normName 은 하나로) */
+  /** 지금 쓰는 나의 이름들(설정 이름 + 다른 표기, 같은 normName 은 하나로) */
   effective: string[];
   source: MeSource;
 }
@@ -1314,8 +942,8 @@ export interface SaveTeamTaskOutput {
 
 // ---- 2.9단계: 알림 N1(docs/stage2.9-contract.md §6~§8)
 
-/** 알림 종류: 오늘 마감 할 일 · VOC SLA 임박·초과 · VOC 새 배정 · 아침 요약 */
-export type NotifyKind = 'due' | 'vocSla' | 'vocAssign' | 'morning';
+/** 알림 종류: 오늘 마감 할 일 · 아침 요약 */
+export type NotifyKind = 'due' | 'morning';
 /** 어디로 보내나: Windows 알림 + 알림함 · 알림함만 · 끔(중복 제거 기록만) */
 export type NotifyMode = 'toast' | 'inbox' | 'off';
 /** 등급: urgent 긴급(코랄) · today 오늘(앰버) */
@@ -1363,13 +991,13 @@ export interface ShellSettings {
 export interface NotifyItem {
   /** 'n_' + 무작위 */
   id: string;
-  /** 단계 키(voc:1004:sla-exceeded · task:<id>:due-today · morning:<날짜> …) */
+  /** 단계 키(task:<id>:due-today · morning:<날짜> …) */
   key: string;
   kind: NotifyKind;
   grade: NotifyGrade;
   title: string;
   body: string;
-  /** 누르면 갈 곳(할 일 id · view:voc:<번호> · view:tasks …) */
+  /** 누르면 갈 곳(할 일 id · view:tasks …) */
   target: string;
   /** 만든 시각(ISO) */
   createdAt: string;
@@ -1591,10 +1219,10 @@ export type WikiImageResult = { dataUrl: string } | { problem: string };
 
 // ---- 2.13단계: 설정 나머지 6칸(docs/stage2.13-contract.md) ----------------------------------
 
-/** getSettings·saveSettings 의 칸. VOC 칸 값은 기존 getVocSettings·saveVocSettings 를 쓴다 */
+/** getSettings·saveSettings 의 칸 */
 export type SettingsSection = 'wiki' | 'mailIn' | 'mailOut' | 'ai' | 'info';
 /** 연결 시험이 있는 칸 */
-export type TestableSection = 'wiki' | 'mailIn' | 'mailOut' | 'ai' | 'voc';
+export type TestableSection = 'wiki' | 'mailIn' | 'mailOut' | 'ai';
 /** 필드 값이 어디서 왔나(§A-3): 환경 변수 > 화면 값 > 팀 기본값 > 내장 기본값 > 위키 _mail-ingest/.env(계정만) */
 export type FieldSource = 'env' | 'user' | 'team' | 'builtin' | 'dotenv' | 'none';
 
@@ -1629,7 +1257,6 @@ export interface TeamDefaultValues {
   mailIn?: { host?: string; port?: number; ssl?: boolean; intervalMinutes?: number };
   mailOut?: { host?: string; port?: number; security?: 'ssl' | 'starttls' };
   // ai 는 없다 — AI(로컬 LLM)는 각자 설정 › AI 에서 넣고 [연결 시험]을 거친다(소유자 결정 2026-10-19)
-  voc?: { apiUrl?: string };
   update?: { url?: string };
   teamSync?: { remote?: string };
 }
@@ -1735,8 +1362,6 @@ export interface AppInfo {
   teamDefaults: TeamDefaultsView;
   /** 팀 기본값 파일 위치(팀 위키 기준) */
   teamDefaultsFile: string;
-  /** VOC 칸 머리(§C-5): 서버 주소와 출처 · voc-cli(WIKI_RADAR_VOC_CLI)를 쓰는 중인가. 없으면(옛 main) 보이지 않는다 */
-  voc?: { apiUrl: FieldView<string>; cli: boolean };
 }
 
 export interface UpdateCheckResult {
@@ -1857,39 +1482,6 @@ export interface RadarAPI {
   getMailSettings(): Promise<MailSettings>;
   saveMailSettings(settings: MailSettings): Promise<MailSettings>;
 
-  // ---- 2.6단계
-  getVocBoard(): Promise<VocBoard>;
-  /** 보드가 바뀔 때마다(폴링·새로고침·쓰기 뒤) */
-  onVocBoard(cb: (board: VocBoard) => void): () => void;
-  /** 지금 목록을 새로 받는다(실행 중이면 그 결과를 기다린다) */
-  refreshVoc(): Promise<VocBoard>;
-  /** 티켓 상세 + 답변(ticket get --replies) */
-  getVocTicket(ticketId: number): Promise<VocTicketDetail>;
-  getVocDirectory(): Promise<VocDirectory>;
-  getVocSettings(): Promise<VocSettings>;
-  saveVocSettings(settings: VocSettings): Promise<VocSettings>;
-  /** VOC 운영 데이터 쓰기(확인 대화상자 뒤에만 부른다) */
-  vocAction(input: VocActionInput): Promise<VocActionResult>;
-  /** voc-cli 로 보낼 수 없는 글자(CP949 밖) 목록. 없으면 [] */
-  checkVocText(text: string): Promise<string[]>;
-  getVocCreateContext(taskId: string): Promise<VocCreateContext | null>;
-  createVocTicket(input: VocCreateInput): Promise<VocCreateResult>;
-  /** 티켓을 VOC 웹에서 연다 */
-  openVocWeb(ticketId: number): Promise<void>;
-  /** 앱 안 로그인(voc-cli login — 비밀번호는 표준입력으로만). 실패도 ok:false 로 돌려준다 */
-  vocLogin(input: VocLoginInput): Promise<VocLoginResult>;
-  // V4(명세 §14)
-  /** 작업시간 목록(worklog list) */
-  getVocWorkLogs(ticketId: number): Promise<VocWorkLog[]>;
-  /** 고객 메일 발송 기록(ticket email-logs) */
-  getVocEmailLogs(ticketId: number): Promise<VocEmailLog[]>;
-  /** 작업시간·해결·완료·재오픈·고객 메일(확인 대화상자 뒤에만 — 작업시간 넣기는 결과 알림만). 실패도 ok:false */
-  vocWork(input: VocWorkInput): Promise<VocWorkResult>;
-  /** 첨부 받기(앱 데이터 폴더 voc-files/<ticketId>/). 먼저 getVocTicket 으로 첨부 목록을 받아야 한다 */
-  vocFile(input: VocFileInput): Promise<VocFileResult>;
-  /** 내려받은 첨부 열기·폴더에서 보기 */
-  openVocFile(input: VocFileOpenInput): Promise<void>;
-
   // ---- 2.7단계(처음 실행 점검)
   getSetup(): Promise<SetupStatus>;
   /** 폴더 고르기 창을 띄워 위키 폴더를 고른다(다시 시작해야 적용). 환경 변수로 정했으면 거부 */
@@ -1968,8 +1560,6 @@ export interface RadarAPI {
   getMailReplyContext?(path: string): Promise<ReplyContext | null>;
   draftMailReply?(input: MailReplyDraftInput): Promise<ReplyDraft>;
   sendMailReply?(input: SendMailReplyInput): Promise<SendMailReplyOutput>;
-  getMailVocCreateContext?(path: string): Promise<MailVocCreateContext | null>;
-  createMailVocTicket?(input: MailVocCreateInput): Promise<VocCreateResult>;
   createMailTask?(input: CreateMailTaskInput): Promise<CreateMailTaskOutput>;
   /** 2.14: 메일(또는 스레드)을 위키 반영 대기열에 넣는다. 없으면(옛 preload) [위키에 반영] 버튼을 숨긴다 */
   queueMailForWiki?(input: QueueMailInput): Promise<QueueMailResult>;
@@ -2009,8 +1599,6 @@ export interface RadarAPI {
   getTeamDefaults?(opts?: { refresh?: boolean }): Promise<TeamDefaultsView>;
   /** 폴더 고르기(경로만 돌려준다 — [저장]으로 확정). 취소면 null */
   pickFolder?(purpose: 'personalWiki' | 'teamLocal'): Promise<string | null>;
-  /** VOC 로그아웃(세션 파일을 지운다) */
-  vocLogout?(): Promise<void>;
   getAppInfo?(): Promise<AppInfo>;
   checkForUpdate?(): Promise<UpdateCheckResult>;
   openAppFolder?(which: 'data' | 'logs'): Promise<void>;

@@ -7,7 +7,7 @@ import { useSettingsSection } from '../../../hooks/useSettingsSection';
 import { cls } from '../../../lib/cls';
 import { CLAUDE_INSTALL_COMMAND } from '../../../lib/setup';
 import { llmUrlOutside, shortDateTime } from '../../../lib/settings';
-import { copyText } from '../voc/VocBanner';
+import { copyText } from '../../../lib/clipboard';
 import type { SectionProps } from './MailInSettings';
 import { SecretField } from './SecretField';
 import { SectionHead, SectionNotes, SettingsField } from './SettingsField';

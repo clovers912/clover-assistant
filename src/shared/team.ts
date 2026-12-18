@@ -47,14 +47,12 @@ export function splitAliases(text: string): string[] {
 }
 
 /**
- * 나의 이름들: 설정 이름(없으면 VOC 로그인 이름) + 다른 표기. 같은 normName 은 하나로.
- * source 는 첫 이름이 어디서 왔는지(설정 · VOC · 없음).
+ * 나의 이름들: 설정 이름 + 다른 표기. 같은 normName 은 하나로.
+ * source 는 첫 이름이 어디서 왔는지(설정 · 없음).
  */
-export function myNames(settings: MeSettings | undefined, vocName?: string): { names: string[]; source: MeSource } {
-  const own = settings?.name?.trim() ?? '';
-  const voc = vocName?.trim() ?? '';
-  const first = own || voc;
-  const source: MeSource = own ? 'settings' : voc ? 'voc' : 'none';
+export function myNames(settings: MeSettings | undefined): { names: string[]; source: MeSource } {
+  const first = settings?.name?.trim() ?? '';
+  const source: MeSource = first ? 'settings' : 'none';
   const names: string[] = [];
   const seen = new Set<string>();
   for (const n of [first, ...(settings?.aliases ?? [])]) {
@@ -67,17 +65,15 @@ export function myNames(settings: MeSettings | undefined, vocName?: string): { n
   return { names, source };
 }
 
-/** 설정 + VOC 이름 → getMe 결과 */
-export function meInfoOf(settings: MeSettings | undefined, vocName?: string): MeInfo {
-  const { names, source } = myNames(settings, vocName);
+/** 설정 → getMe 결과 */
+export function meInfoOf(settings: MeSettings | undefined): MeInfo {
+  const { names, source } = myNames(settings);
   const out: MeInfo = {
     settings: { aliases: [...(settings?.aliases ?? [])] },
     effective: names,
     source,
   };
   if (settings?.name) out.settings.name = settings.name;
-  const voc = vocName?.trim();
-  if (voc) out.vocName = voc;
   return out;
 }
 

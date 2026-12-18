@@ -99,7 +99,7 @@ describe('lineFieldValue', () => {
     expect(lineFieldValue('- [ ] 일', '')).toBeUndefined();
   });
 
-  it('hasLineField: 값이 빈·닫히지 않은 필드도 있는 것(applyLineField 가 거부하는 판정 — VOC 등록 전 검사가 같이 쓴다)', () => {
+  it('hasLineField: 값이 빈·닫히지 않은 필드도 있는 것(applyLineField 가 거부하는 판정)', () => {
     for (const line of ['- [ ] 일 [voc:: VOC-2026-0001]', '- [ ] 일 [voc:: ]', '- [ ] 일 [voc::]', '- [ ] 일 [voc:: VOC-2026-', '- [ ] 일 [ voc :: ']) {
       expect(hasLineField(line, 'voc')).toBe(true);
     }
@@ -385,10 +385,10 @@ describe('applyLineField — 붙인 뒤 저장(sync_todo apply_status)', () => {
 });
 
 describe('applyLineField — 거부', () => {
-  it('위키 줄이 없는 할 일(VOC·연결된 줄이 없는 큐레이션)은 거부', () => {
+  it('개인 위키 줄이 없는 할 일(팀·연결된 줄이 없는 큐레이션)은 거부', () => {
     const root = copyFixture();
     const task = mailTask(root);
-    expect(() => add(root, { ...task, source: 'voc' })).toThrow(/체크박스 줄이 있는 할 일에만/);
+    expect(() => add(root, { ...task, source: 'team' })).toThrow(/체크박스 줄이 있는 할 일에만/);
     const { rawLine: _raw, ...noLine } = task;
     expect(() => add(root, noLine as Task)).toThrow(/파일·줄이 없음/);
     const curatedNoLine = snapshotOf(root).tasks.find((t) => t.source === 'curated' && t.title === 'LDAR 견적서 회신');

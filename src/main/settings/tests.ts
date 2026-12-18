@@ -1,5 +1,5 @@
-// 연결 시험 중 파일 쪽(2.13단계 명세 §C-1 위키 칸·§C-5 VOC 칸). electron 을 import 하지 않는다.
-// POP3·SMTP·LLM 시험은 각 클라이언트(mail/pop3.ts·mail/smtp.ts·ai/llm.ts)가 한다 — 이 파일은 위키 폴더와 VOC 서버 응답.
+// 연결 시험 중 파일 쪽(2.13단계 명세 §C-1 위키 칸). electron 을 import 하지 않는다.
+// POP3·SMTP·LLM 시험은 각 클라이언트(mail/pop3.ts·mail/smtp.ts·ai/llm.ts)가 한다 — 이 파일은 위키 폴더.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ConnectionTestResult, ConnectionTestStep } from '../../shared/types';
@@ -99,37 +99,4 @@ export async function testWikiFolders(input: WikiTestInput): Promise<ConnectionT
     steps.push({ label: '팀 위키', ok: true, detail: '동기화 꺼짐' });
   }
   return { ok: steps.every((s) => s.ok), steps, ms: Math.max(0, now() - started) };
-}
-
-/** 이 PC(루프백) 주소인가 */
-export function isLocalHttpUrl(url: string): boolean {
-  try {
-    const h = new URL(url).hostname;
-    return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
-  } catch {
-    return false;
-  }
-}
-
-/** VOC 서버 주소로 GET /(5초) — HTTP 응답이 오면 "서버 응답 · 로그인 필요". 시험 모드는 이 PC 주소만 */
-export async function probeHttp(
-  url: string,
-  opts: { testMode: boolean; timeoutMs?: number; fetchImpl?: (u: string, init: { method: string; signal: AbortSignal }) => Promise<Response> },
-): Promise<{ ok: true; status: number } | { ok: false; problem: string }> {
-  if (opts.testMode && !isLocalHttpUrl(url)) return { ok: false, problem: '시험 중에는 이 PC 밖의 VOC 서버에 접속하지 않습니다' };
-  const controller = new AbortController();
-  const timeoutMs = opts.timeoutMs ?? 5_000;
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const f = opts.fetchImpl ?? ((u: string, init: { method: string; signal: AbortSignal }) => fetch(u, init));
-    const res = await f(`${url.replace(/\/+$/, '')}/`, { method: 'GET', signal: controller.signal });
-    await res.body?.cancel().catch(() => undefined);
-    return { ok: true, status: res.status };
-  } catch (err) {
-    if (controller.signal.aborted) return { ok: false, problem: `${Math.round(timeoutMs / 1000)}초 안에 응답이 없습니다` };
-    const code = (err as { cause?: { code?: unknown } })?.cause?.code;
-    return { ok: false, problem: `연결하지 못했습니다${typeof code === 'string' ? ` (${code})` : ''}` };
-  } finally {
-    clearTimeout(timer);
-  }
 }

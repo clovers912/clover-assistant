@@ -1,7 +1,7 @@
 // 2.13단계 main 쪽(저장 구조·비밀·우선순위·팀 기본값·연결 시험·새 저장으로 발송·로컬 LLM 초안·정보 칸) 연결 시험 —
 // 화면 없이 window.radar 로 설정 채널을 부른다(docs/stage2.13-contract.md §F). 화면 시나리오(stage213.spec.ts)는 칸 화면을 만든 뒤.
-// 가짜 서버는 모두 127.0.0.1: 가짜 POP3(test/fixtures/fake-pop3-server.mjs)·가짜 SMTP·가짜 LLM(fake-llm-server.mjs)·가짜 VOC 서버.
-// 실제 위키·NAS·메일·VOC·LLM 서버는 부르지 않는다. 먼저 `npm run package`.
+// 가짜 서버는 모두 127.0.0.1: 가짜 POP3(test/fixtures/fake-pop3-server.mjs)·가짜 SMTP·가짜 LLM(fake-llm-server.mjs).
+// 실제 위키·NAS·메일·LLM 서버는 부르지 않는다. 먼저 `npm run package`.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,7 +12,6 @@ import type { SettingsSectionView } from '../../src/shared/types';
 import {
   FAKE_SMTP_PASS,
   FAKE_SMTP_USER,
-  FIXTURE_VOC,
   FIXTURE_WIKI,
   PROJECT_ROOT,
   closeApp,
@@ -288,31 +287,6 @@ test('AI: 엔진 local 인데 LLM 이 없으면 Claude 로 넘어가지 않고 �
   expect((await page.evaluate(() => window.radar.getSetup())).ai?.state).toBe('off');
 });
 
-test('VOC: API 직접 호출(가짜 VOC 서버) — 연결 시험 · 로그아웃이 세션 파일을 지운다', async () => {
-  test.skip(!FEATURES.voc, 'VOC 를 끈 판');
-  const state = tempDir('wiki-radar-e2e-213-voc-');
-  fs.cpSync(FIXTURE_VOC, state, { recursive: true });
-  const { startFakeVocServer } = await imp<{ startFakeVocServer(o: unknown): Promise<{ url: string; close(): Promise<void> }> }>('fake-voc-server.mjs');
-  const server = await startFakeVocServer({ state });
-  closers.push(() => server.close());
-  const page = await start({ env: { WIKI_RADAR_VOC_CLI: '', WIKI_RADAR_VOC_URL: server.url } });
-  const pre = await page.evaluate(() => window.radar.testSettings!('voc', {}));
-  expect(pre.steps.find((x) => x.label === '로그인')).toMatchObject({ ok: true, warn: true, detail: '로그인 필요' });
-  const login = await page.evaluate(() => window.radar.vocLogin({ loginId: 'hong', password: 'secret', remember: false }));
-  expect(login.ok).toBe(true);
-  const t = await page.evaluate(() => window.radar.testSettings!('voc', {}));
-  expect(t.ok).toBe(true);
-  expect(t.steps.find((x) => x.label === '로그인')?.detail).toMatch(/^연결됨 · /);
-  await page.evaluate(() => window.radar.vocLogout!());
-  expect(fs.existsSync(path.join(sandbox!.data, 'voc-session.bin'))).toBe(false);
-  const after = await page.evaluate(() => window.radar.testSettings!('voc', {}));
-  expect(after.steps.find((x) => x.label === '로그인')?.detail).toBe('로그인 필요');
-  // 주소를 환경 변수로 정했으면 다른 주소는 시험하지 않는다(쓰지 않을 주소 — 검토 반영). 이 PC 밖 주소도 부르지 않는다
-  const outside = await page.evaluate(() => window.radar.testSettings!('voc', { apiUrl: 'https://voc.example.com:11300' }));
-  expect(outside.ok).toBe(false);
-  expect(outside.steps[0].detail).toMatch(/환경 변수 WIKI_RADAR_VOC_URL/);
-});
-
 test('위키 「없음」: 저장 → 다시 시작 안내 → 다시 띄우면 source none, 위키 쓰기 거부', async () => {
   const sb = createWikiSandbox('wiki-radar-e2e-213-none-');
   const wikiBefore = treeDigest(sb.wiki);
@@ -339,7 +313,7 @@ test('위키 「없음」: 저장 → 다시 시작 안내 → 다시 띄우면 
   expect(treeDigest(sb.wiki)).toEqual(wikiBefore);
 });
 
-test('정보: 버전·업데이트(시험 중)·진단·폴더 열기 기록 · 내보내기(비밀·loginId 없음) → 다른 데이터 폴더로 가져오기', async () => {
+test('정보: 버전·업데이트(시험 중)·진단·폴더 열기 기록 · 내보내기(비밀 없음) → 다른 데이터 폴더로 가져오기', async () => {
   const pop = await fakePop3();
   let page = await start({ settings: { me: { name: '홍길동', aliases: [] } } });
   const info = await page.evaluate(() => window.radar.getAppInfo!());

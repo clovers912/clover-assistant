@@ -23,7 +23,6 @@ const team = (p: Partial<Task> & { owners?: string[] } = {}): Task => {
   };
 };
 const personal: Task = { id: 'c:1', source: 'checkbox', title: '개인 일', status: 'open', bucket: 'other' };
-const voc: Task = { id: 'v:1', source: 'voc', title: 'VOC 일', status: 'open', bucket: 'other', voc: { id: 1, number: 'VOC-2026-0001', status: 'in_progress' } };
 
 const board = (): TeamTaskBoard => ({
   state: 'ok',
@@ -45,21 +44,19 @@ const board = (): TeamTaskBoard => ({
 });
 
 describe('출처 칩(§4-2)', () => {
-  it('sourceKind: team · personal(큐레이션·체크박스) · voc', () => {
+  it('sourceKind: team · personal(큐레이션·체크박스)', () => {
     expect(T.sourceKind(team())).toBe('team');
     expect(T.sourceKind(personal)).toBe('personal');
     expect(T.sourceKind({ ...personal, source: 'curated' })).toBe('personal');
-    expect(T.sourceKind(voc)).toBe('voc');
   });
 
-  it('풀스크린은 섞일 때만 "팀 · 문서이름" / "개인", 사이드바는 팀만 "팀", VOC 는 없음', () => {
+  it('풀스크린은 섞일 때만 "팀 · 문서이름" / "개인", 사이드바는 팀만 "팀"', () => {
     expect(T.sourceChipText(team(), 'full', true)).toBe('팀 · 2026-09-22 주간회의');
     expect(T.sourceChipText(personal, 'full', true)).toBe('개인');
     expect(T.sourceChipText(team(), 'full', false)).toBeUndefined();
     expect(T.sourceChipText(personal, 'full', false)).toBeUndefined();
     expect(T.sourceChipText(team(), 'sidebar', false)).toBe('팀');
     expect(T.sourceChipText(personal, 'sidebar', true)).toBeUndefined();
-    expect(T.sourceChipText(voc, 'full', true)).toBeUndefined();
     // 문서 이름이 없으면 파일 이름에서
     expect(T.teamDocOf(team({ team: { file: 'a/b.md', doc: '', owners: [], mine: false } }))).toBe('b');
   });
@@ -107,8 +104,8 @@ describe('팀 보드(§4-1)', () => {
   it('나 미리보기 수: 보드의 담당 목록으로 센다', () => {
     const owners = TT.teamOwnerLists(board());
     expect(owners).toEqual([['홍길동'], ['김담당'], []]);
-    expect(mePreview({ name: '홍길동', aliases: '' }, undefined, owners, true)).toMatchObject({ mine: 1, total: 3 });
-    expect(mePreview({ name: '홍길동', aliases: '김 담당' }, undefined, owners, true)).toMatchObject({ mine: 2, total: 3 });
+    expect(mePreview({ name: '홍길동', aliases: '' }, owners, true)).toMatchObject({ mine: 1, total: 3 });
+    expect(mePreview({ name: '홍길동', aliases: '김 담당' }, owners, true)).toMatchObject({ mine: 2, total: 3 });
     expect(TT.teamOwnerLists({ ...board(), state: 'missing' })).toBeNull();
   });
 });
@@ -164,10 +161,10 @@ describe('개인 위키 없음 + 팀 켬의 내비(§1·§3)', () => {
     seen: true,
   };
   it('스냅샷(팀 것)이 있으면 할 일은 흐리지 않고 반영 대기만 흐리다', () => {
-    const nav = navAvailability({ status, hasSnapshot: true, personalMissing: true, board: null });
+    const nav = navAvailability({ status, hasSnapshot: true, personalMissing: true });
     expect(nav.tasks).toBeUndefined();
     expect(nav.queue).toBe('개인 위키가 없어 반영할 수 없습니다');
-    expect(navAvailability({ status, hasSnapshot: false, board: null }).tasks).toBe('위키 없음');
+    expect(navAvailability({ status, hasSnapshot: false }).tasks).toBe('위키 없음');
   });
 });
 

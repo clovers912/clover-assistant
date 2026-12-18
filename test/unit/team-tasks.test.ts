@@ -128,12 +128,11 @@ describe('팀 위키 할 일 읽기 — §12-1 정답표', () => {
     expect(b.lanes.map((l) => l.key)).toContain('owner:홍길동');
   });
 
-  it('VOC 로그인 이름이 기본값(설정 이름이 비었을 때)', () => {
-    const me = myNames({ aliases: [] }, '홍길동');
-    expect(me).toEqual({ names: ['홍길동'], source: 'voc' });
+  it('설정 이름으로 내 것을 센다(이름이 비면 다른 표기만)', () => {
+    const me = myNames({ name: '홍길동', aliases: [] });
+    expect(me).toEqual({ names: ['홍길동'], source: 'settings' });
     expect(buildTeamBoard(read(me.names), me, 'x').totals.mine).toBe(3);
-    // 설정 이름이 있으면 VOC 이름은 쓰지 않는다
-    expect(myNames({ name: '김담당', aliases: [] }, '홍길동').names).toEqual(['김담당']);
+    expect(myNames({ aliases: ['김담당'] })).toEqual({ names: ['김담당'], source: 'none' });
   });
 });
 
@@ -227,15 +226,13 @@ describe('개인 스냅샷에 합치기(mergeExtraTasks)', () => {
     expect(merged.week.days.find((d) => d.date === TODAY)?.dueCount).toBe(3);
   });
 
-  it('VOC·팀을 같이 합치고, 다시 합치면 앞 것을 바꾼다(재촉 없음은 VOC 만)', () => {
-    const voc: Task = { id: 'v:1004', source: 'voc', title: 'VOC 할 일', status: 'open', bucket: 'other', chaseCount: 3 };
+  it('팀을 합치고, 다시 합치면 앞 것을 바꾼다(재촉 있는 팀 할 일은 재촉 구간)', () => {
     const team: Task = { ...mine(['홍길동'])[0], chaseCount: 2, due: undefined };
     delete team.due;
-    const merged = mergeExtraTasks(base, { voc: [voc], team: [team] }, { today: TODAY, holidays: HOLIDAYS });
-    expect(merged.tasks.find((t) => t.id === 'v:1004')?.bucket).toBe('other');
+    const merged = mergeExtraTasks(base, { team: [team] }, { today: TODAY, holidays: HOLIDAYS });
     expect(merged.tasks.find((t) => t.id === team.id)?.bucket).toBe('chased');
     const again = mergeExtraTasks(merged, { team: [] }, { today: TODAY, holidays: HOLIDAYS });
-    expect(again.tasks.some((t) => t.source === 'team' || t.source === 'voc')).toBe(false);
+    expect(again.tasks.some((t) => t.source === 'team')).toBe(false);
     expect(again.counts).toEqual(base.counts);
   });
 

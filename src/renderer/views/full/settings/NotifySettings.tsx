@@ -2,7 +2,6 @@
 // 2.12단계 §6-1: 조용한 시간 · 전체 화면·발표 중 보류 · 소리, 「창」 묶음(창 닫기: 트레이로 숨기기 / 클로버 끝내기 — app-settings.json 의 shell).
 // [저장]은 다시 시작 없이 바로 적용된다(main 이 판정을 한 번 다시 돈다). 오늘 마감 알림 시각·하루 한도·묶음은 고정.
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { FEATURES } from '../../../../shared/edition';
 import { BUNDLE_MINUTES, DAILY_TOAST_LIMIT, DUE_ALERT_TIME, sameNotifySettings } from '../../../../shared/notify';
 import type { NotifyKind, NotifyMode, NotifySettings as Settings, RadarAPI, ShellSettings } from '../../../../shared/types';
 import { getRadar } from '../../../api';
@@ -12,13 +11,9 @@ import { cls } from '../../../lib/cls';
 import { URGENT_NOTIFY_ENABLED } from '../../../../shared/fork';
 import { NOTIFY_KINDS, NOTIFY_MODES, NOTIFY_MODE_LABEL, NOTIFY_ROW_LABEL, normalizeNotifySettings, notifyDraftProblem } from '../../../lib/inbox';
 
-/** 화면에 보이는 알림 종류 — 공개판은 VOC 알림을 가린다(src/shared/edition.ts) */
+/** 화면에 보이는 알림 종류 */
 // 포크는 긴급 알림을 만들지 않는다(URGENT_NOTIFY_ENABLED, 2026-12-14) — 아침 요약 줄만 남긴다
-const SHOWN_KINDS = !URGENT_NOTIFY_ENABLED
-  ? NOTIFY_KINDS.filter((k) => k === 'morning')
-  : FEATURES.voc
-    ? NOTIFY_KINDS
-    : NOTIFY_KINDS.filter((k) => k !== 'vocSla' && k !== 'vocAssign');
+const SHOWN_KINDS = !URGENT_NOTIFY_ENABLED ? NOTIFY_KINDS.filter((k) => k === 'morning') : NOTIFY_KINDS;
 import { errorText } from '../../../lib/snapshot';
 
 type NotifyApi = Pick<RadarAPI, 'getNotifySettings' | 'saveNotifySettings' | 'getShellSettings' | 'saveShellSettings'>;
@@ -329,7 +324,7 @@ export function NotifySettings({ notify, panelId, tabId }: NotifySettingsProps):
   return (
     <section className="sv-panel" role="tabpanel" id={panelId} aria-labelledby={tabId} data-testid="settings-notify">
       <p className="qv-lead">
-        {FEATURES.voc ? '오늘 마감 할 일 · VOC SLA · VOC 새 배정은' : '오늘 마감 할 일은'} 긴급 알림, 아침 요약은 하루 한 번입니다. 알림은 제목 막대의 종(알림함)에 모이고, 고른 종류만
+        오늘 마감 할 일은 긴급 알림, 아침 요약은 하루 한 번입니다. 알림은 제목 막대의 종(알림함)에 모이고, 고른 종류만
         Windows 알림으로도 보냅니다.
       </p>
       {error && !saved && (

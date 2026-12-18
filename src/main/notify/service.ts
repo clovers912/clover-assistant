@@ -1,4 +1,4 @@
-// NotifyService(2.9단계 명세 §6·§7): 입력(스냅샷·VOC 보드·시계 tick)을 받아 규칙을 돌리고, 알림함(notifications.json)을 바꾸고,
+// NotifyService(2.9단계 명세 §6·§7): 입력(스냅샷·시계 tick)을 받아 규칙을 돌리고, 알림함(notifications.json)을 바꾸고,
 // 내보낼 Windows 알림을 넘긴다. electron 없음 — Windows 알림·창 초점·시계는 index.ts 가 넣는다(단위 시험은 가짜를 넣는다).
 //
 // 한 번의 판정(tick):
@@ -6,7 +6,7 @@
 //      「내일 아침」은 이번 판정의 아침 요약에 「나중에 N」으로 접는다(요약을 이미 보냈거나 끔·업무일 아님·업무 끝 뒤면 후보로)
 //   ① 아침 요약(§6-4) — 업무일 · 요약 시각 뒤 · 업무 끝 전 · 그날 처음 · 입력 준비됨. 따로 한 장(하루 한도·묶음과 별개).
 //      보류 중이면 항목만 만들고 묶음(pending.morningItemId)에 둔다
-//   ② 긴급 신호(오늘 마감 · SLA · 새 배정) → 가족마다 더 나빠졌을 때만 항목(같은 가족의 미룬 옛 항목은 읽음 — 2.12 §3-3).
+//   ② 긴급 신호(오늘 마감) → 가족마다 더 나빠졌을 때만 항목(같은 가족의 미룬 옛 항목은 읽음 — 2.12 §3-3).
 //      종류 설정(toast·inbox·off) → 업무 시간 밖(deferred) → 풀스크린 초점(알림함만) → 보류(2.12 §5) → 하루 한도(6) → 5분 묶음
 //   ③ 5분 묶음·보류 내보내기 — 마지막 긴급 Windows 알림 뒤 5분(분 단위) 안이거나 보류 이유(전체 화면·발표 중·잠금·조용한 시간)가 있으면
 //      모았다가 한 장으로(아침 요약과 긴급이 함께 모였으면 「보류한 알림 N건」)
@@ -20,7 +20,6 @@ import type {
   QuietReason,
   Snapshot,
   SnoozeKind,
-  VocBoard,
 } from '../../shared/types';
 import { BusinessCalendar } from '../wiki/calendar';
 import {
@@ -45,13 +44,11 @@ import {
 import { agendaText, type MorningAgenda } from './agenda';
 import { quietReasonOf } from './quiet';
 import type { QunsProbe } from './qunsProbe';
-import { assignSignals, dueSignals, morningCounts, morningDue, slaSignals, stillActive } from './signals';
+import { dueSignals, morningCounts, morningDue, stillActive } from './signals';
 import { emptyNotifyState, newItemId, pruneNotifyState, type NotifyState, type StoredItem } from './store';
 
 /** 알림함으로 보내는 최대 항목 수(새것부터) */
 export const INBOX_SEND_LIMIT = 200;
-/** VOC 보드가 아직 loading 이어도 아침 요약을 보내는 때(앱을 켠 뒤) */
-const MORNING_BOARD_WAIT_MS = 60_000;
 /** 계속 보이는 가족의 시각을 갱신하는 간격(30일 정리용 — 매 tick 파일을 쓰지 않게) */
 const FAMILY_TOUCH_MS = 3_600_000;
 
@@ -94,22 +91,15 @@ export interface NotifyServiceOptions {
   probe?: QunsProbe;
   /**
    * 아침 요약을 캘린더판(오늘 일정 이름 — agenda.ts)으로 만든다(포크). 일정이 없는 날은 알림함 항목도 만들지 않는다.
-   * 없거나 null 을 돌려주면 예전 숫자 요약(할 일 탭·VOC)
+   * 없거나 null 을 돌려주면 예전 숫자 요약(할 일 탭)
    */
   agenda?: (today: string) => MorningAgenda | null;
-  /** 긴급 알림(오늘 마감 · SLA · 새 배정)을 만드나. 기본 참 — 포크는 끈다(「일별이 최소 단위」, 2026-12-14) */
+  /** 긴급 알림(오늘 마감)을 만드나. 기본 참 — 포크는 끈다(「일별이 최소 단위」, 2026-12-14) */
   urgent?: boolean;
 }
 
-const LABEL_OF_KEY: readonly [RegExp, BundleLabel][] = [
-  [/:sla-exceeded$/, 'SLA 초과'],
-  [/:sla-warning$/, 'SLA 임박'],
-  [/:due-today$/, '오늘 마감'],
-  [/:assigned-me$/, '새 배정'],
-];
-
-function labelOf(item: Pick<NotifyItem, 'key'>): BundleLabel {
-  return LABEL_OF_KEY.find(([re]) => re.test(item.key))?.[1] ?? '새 배정';
+function labelOf(_item: Pick<NotifyItem, 'key'>): BundleLabel {
+  return '오늘 마감';
 }
 
 /** 저장 항목 → 알림함 항목(가족 키·다시 알린 시각을 빼고 「다시 알림」 꼬리표를 계산한다) */
@@ -159,15 +149,11 @@ export class NotifyService {
   private state: NotifyState | null = null;
   private snapshot: Snapshot | null = null;
   private snapshotMissing = false;
-  private board: VocBoard | null = null;
-  private readonly selfAssigned = new Map<number, number>();
-  private readonly startedAt: number;
   private readonly cal: BusinessCalendar;
   private running = false;
   private lastSent = '';
 
   constructor(private readonly opts: NotifyServiceOptions) {
-    this.startedAt = opts.now().getTime();
     this.cal = new BusinessCalendar(opts.holidays);
   }
 
@@ -203,28 +189,18 @@ export class NotifyService {
     }
   }
 
-  /** 새 스냅샷(개인 위키 + 내 VOC + 팀 위키 내 것) */
+  /** 새 스냅샷(개인 위키 + 팀 위키 내 것) */
   setSnapshot(snapshot: Snapshot): void {
     this.snapshot = snapshot;
     this.snapshotMissing = false;
     this.tick();
   }
 
-  /** 개인·팀 위키가 없어 스냅샷을 만들 수 없음이 확인됨(아침 요약은 VOC 숫자만으로 보낸다). 이미 스냅샷이 있으면 그대로 */
+  /** 개인·팀 위키가 없어 스냅샷을 만들 수 없음이 확인됨(아침 요약은 숫자 없이 보낸다). 이미 스냅샷이 있으면 그대로 */
   noteSnapshotMissing(): void {
     if (this.snapshot) return;
     this.snapshotMissing = true;
     this.tick();
-  }
-
-  setBoard(board: VocBoard): void {
-    this.board = board;
-    this.tick();
-  }
-
-  /** 내가 앱에서 나에게 배정한 티켓 — 10분 동안 새 배정 신호에서 뺀다 */
-  noteSelfAssign(ticketId: number): void {
-    this.selfAssigned.set(ticketId, this.opts.now().getTime());
   }
 
   /** 판정 한 번. 한 번에 하나(재진입 없음) */
@@ -280,13 +256,7 @@ export class NotifyService {
       quiet: () => (quietCache ??= { reason: this.quietNow(now, settings) }).reason,
     };
 
-    for (const [id, at] of this.selfAssigned) {
-      if (now.getTime() - at > 3_600_000) this.selfAssigned.delete(id);
-    }
-
-    const boardReady = !!this.board && this.board.state !== 'loading';
-    const ready =
-      (this.snapshot !== null || this.snapshotMissing) && (boardReady || now.getTime() - this.startedAt >= MORNING_BOARD_WAIT_MS);
+    const ready = this.snapshot !== null || this.snapshotMissing;
     const morningNow = morningDue({
       now,
       isBusinessDay: this.cal.isBusinessDay(today),
@@ -310,7 +280,7 @@ export class NotifyService {
       }
       const until = new Date(item.snoozeUntil);
       if (!Number.isNaN(until.getTime()) && nowMinute < minuteOf(until)) continue;
-      if (!stillActive(item, this.snapshot, this.board)) {
+      if (!stillActive(item, this.snapshot)) {
         // 끝난 일 — 조용히 정리(Windows 알림 없음)
         clearSnooze(item);
         item.readAt = nowIso;
@@ -343,7 +313,7 @@ export class NotifyService {
       const agenda = mode !== 'off' ? this.agendaFor(today) : null;
       // 캘린더판은 일정이 없으면 아무것도 남기지 않는다(「급한 것 없음」이 날마다 쌓이던 것 — 2026-12-14)
       if (mode !== 'off' && !(agenda && agenda.events.length === 0)) {
-        const counts = morningCounts(this.snapshot, this.board, today);
+        const counts = morningCounts(this.snapshot, today);
         const numbers = { ...counts, deferred: this.deferredSinceLastMorning(st, foldedIds), snoozed: foldedMorning };
         const textOf = (hide: boolean) => (agenda ? agendaText(agenda, hide) : morningText(numbers, hide));
         const full = textOf(false);
@@ -397,21 +367,6 @@ export class NotifyService {
         signals.push(...due.signals);
       }
     }
-    if (urgent && this.board && this.board.state === 'ok') {
-      const sla = slaSignals(this.board);
-      dropVanished(st.families, new Set(['vocSla']), sla.present, today);
-      signals.push(...sla.signals);
-      const assign = assignSignals(this.board, st.vocMine, this.selfAssigned, now);
-      if (assign) {
-        const base = assign.baseline;
-        if (base && (!st.vocMine || st.vocMine.meId !== base.meId || st.vocMine.ids.join(',') !== base.ids.join(','))) {
-          st.vocMine = base;
-        }
-        dropVanished(st.families, new Set(['vocAssign']), assign.present, today);
-        signals.push(...assign.signals);
-      }
-    }
-
     for (const s of signals) {
       if (!isWorse(st.families, s)) {
         const rec = st.families[s.family];

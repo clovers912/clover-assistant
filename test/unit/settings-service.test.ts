@@ -119,7 +119,7 @@ describe('저장·보기', () => {
     expect(() => requireSettingsPatch('mailIn', { nope: 1 })).toThrow(/잘못된 요청/);
     expect(() => requireSettingsPatch('mailIn', { host: { deep: 1 } })).toThrow(/잘못된 요청/);
     expect(() => requireSettingsPatch('ai', { secret: { key: 'mailIn.pass', action: 'set', value: 'x' } })).toThrow(/secret/);
-    expect(() => requireTestDraft('voc', { apiUrl: 'https://x', other: 1 })).toThrow(/잘못된 요청/);
+    expect(() => requireTestDraft('mailIn', { host: 'pop.example.com', other: 1 })).toThrow(/잘못된 요청/);
   });
 
   it('메일 보내기 칸의 보내는 이름·서명은 mail-settings.json 에', () => {

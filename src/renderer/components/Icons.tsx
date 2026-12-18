@@ -369,33 +369,13 @@ export const IconStop = (p: IconProps) => (
   </Svg>
 );
 
-/** VOC(헤드셋 — 고객 문의 창구) — 내비·사이드바의 VOC */
-export const IconVoc = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M3 13v-1a9 9 0 0 1 18 0v1" />
-    <rect x="3" y="13" width="4" height="6" rx="1.5" />
-    <rect x="17" y="13" width="4" height="6" rx="1.5" />
-    <path d="M19 19a3 3 0 0 1-3 3h-3" />
-  </Svg>
-);
-
-/** VOC 티켓(표) — 티켓 번호·VOC 칩 */
+/** 표(티켓) — 팀 할 일 칸 */
 export const IconTicket = (p: IconProps) => (
   <Svg {...p}>
     <path d="M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v2a2 2 0 0 0 0 4v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a2 2 0 0 0 0-4z" />
     <path d="M14 7v2" />
     <path d="M14 11v2" />
     <path d="M14 15v2" />
-  </Svg>
-);
-
-/** 담당 지정(사람 + 더하기) */
-export const IconAssign = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="10" cy="8" r="4" />
-    <path d="M2.5 21a7.5 7.5 0 0 1 12.2-5.8" />
-    <path d="M19 15v6" />
-    <path d="M16 18h6" />
   </Svg>
 );
 
@@ -407,16 +387,6 @@ export const IconSettings = (p: IconProps) => (
   </Svg>
 );
 
-/** 웹에서 열기(지구) — [VOC 에서 열기] */
-export const IconWeb = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M3 12h18" />
-    <path d="M12 3a14 14 0 0 1 0 18" />
-    <path d="M12 3a14 14 0 0 0 0 18" />
-  </Svg>
-);
-
 /** 복사(겹친 네모) — 로그인 명령 복사 */
 export const IconCopy = (p: IconProps) => (
   <Svg {...p}>
@@ -425,16 +395,7 @@ export const IconCopy = (p: IconProps) => (
   </Svg>
 );
 
-/** 로그인(문으로 들어가는 화살표) — VOC [로그인] */
-export const IconLogin = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-    <path d="M10 17l5-5-5-5" />
-    <path d="M15 12H3" />
-  </Svg>
-);
-
-/** 내려받기(아래 화살표 + 받침) — VOC 첨부 */
+/** 내려받기(아래 화살표 + 받침) */
 export const IconDownload = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 4v11" />
@@ -477,7 +438,7 @@ export const IconLock = (p: IconProps) => (
 );
 
 /**
- * 이름으로 고르는 아이콘 표. IconName(lib/tasks.ts)에 아직 없는 이름(voc·ticket 등)도 미리 넣어 둔다 —
+ * 이름으로 고르는 아이콘 표. IconName(lib/tasks.ts)에 아직 없는 이름(settings·copy 등)도 미리 넣어 둔다 —
  * 표를 먼저 만들고 Record<IconName, …> 에 담으므로, IconName 에 이 표의 이름이 늘어나도 타입 검사가 깨지지 않는다.
  */
 const ICON_TABLE = {
@@ -494,11 +455,8 @@ const ICON_TABLE = {
   flag: IconFlag,
   mail: IconMail,
   memo: IconMemo,
-  voc: IconVoc,
   ticket: IconTicket,
-  assign: IconAssign,
   settings: IconSettings,
-  web: IconWeb,
   copy: IconCopy,
   refresh: IconRefresh,
   alert: IconAlert,

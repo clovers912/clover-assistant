@@ -1,10 +1,10 @@
 // 설정 › 나(2.9단계 명세 §4-4): 팀 위키 담당과 비교할 내 이름·다른 표기.
-// 이름을 비우면 VOC 로그인 이름을 쓴다. 입력하는 동안 팀 위키 할 일 중 내 것으로 잡히는 수를 바로 센다(같은 normName 규칙 — src/shared/team.ts).
+// 입력하는 동안 팀 위키 할 일 중 내 것으로 잡히는 수를 바로 센다(같은 normName 규칙 — src/shared/team.ts).
 import { useState, type ReactElement } from 'react';
 import { IconCheck, IconRefresh } from '../../../components/Icons';
 import { LoadingState } from '../../../components/StateMessage';
 import type { MeHook } from '../../../hooks/useMe';
-import { meDraftChanged, meDraftOf, meDraftProblem, mePreview, meSettingsOf, vocNameNote, type MeDraft } from '../../../lib/me';
+import { meDraftChanged, meDraftOf, meDraftProblem, mePreview, meSettingsOf, type MeDraft } from '../../../lib/me';
 
 export interface MeSettingsProps {
   me: MeHook;
@@ -31,7 +31,7 @@ export function MeSettings({ me, teamOwners, teamSyncOn, notify, panelId, tabId 
     const draft = edit ?? meDraftOf(info.settings);
     const changed = meDraftChanged(info.settings, draft);
     const problem = meDraftProblem(draft);
-    const preview = mePreview(draft, info.vocName, teamOwners, teamSyncOn);
+    const preview = mePreview(draft, teamOwners, teamSyncOn);
     const set = (patch: Partial<MeDraft>): void => setEdit({ ...draft, ...patch });
 
     const save = async (): Promise<void> => {
@@ -62,17 +62,13 @@ export function MeSettings({ me, teamOwners, teamSyncOn, notify, panelId, tabId 
             className="text-input sv-input"
             data-testid="me-name"
             value={draft.name}
-            placeholder={info.vocName ?? '홍길동'}
+            placeholder="홍길동"
             maxLength={80}
             spellCheck={false}
             autoComplete="off"
             disabled={saving}
-            aria-describedby="me-name-note"
             onChange={(e) => set({ name: e.target.value })}
           />
-          <p id="me-name-note" className="field-note" data-testid="me-voc-name">
-            {vocNameNote(info.vocName)}
-          </p>
         </div>
         <div className="field">
           <label htmlFor="me-aliases" className="field-label">
@@ -148,7 +144,7 @@ export function MeSettings({ me, teamOwners, teamSyncOn, notify, panelId, tabId 
   return (
     <section className="sv-panel" role="tabpanel" id={panelId} aria-labelledby={tabId} data-testid="settings-me">
       <p className="qv-lead">
-        팀 위키 할 일의 담당(<code>[owner:: 이름]</code>)이 나의 이름 중 하나와 같으면 내 할 일로 모읍니다. 이름을 비워 두면 VOC 로그인 이름을 씁니다.
+        팀 위키 할 일의 담당(<code>[owner:: 이름]</code>)이 나의 이름 중 하나와 같으면 내 할 일로 모읍니다.
       </p>
       {me.error && !info && (
         <p className="form-problem" role="alert">

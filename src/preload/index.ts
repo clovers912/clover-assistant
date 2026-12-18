@@ -27,8 +27,6 @@ import type {
   MailThreadDetail,
   MailThreadPage,
   MailThreadQuery,
-  MailVocCreateContext,
-  MailVocCreateInput,
   MailboxSummary,
   MailCollectStatus,
   MailHtmlView,
@@ -64,21 +62,6 @@ import type {
   TeamSyncInput,
   TeamSyncStatus,
   TeamTaskBoard,
-  VocActionInput,
-  VocActionResult,
-  VocBoard,
-  VocCreateContext,
-  VocCreateInput,
-  VocCreateResult,
-  VocDirectory,
-  VocEmailLog,
-  VocFileResult,
-  VocLoginInput,
-  VocLoginResult,
-  VocSettings,
-  VocTicketDetail,
-  VocWorkInput,
-  VocWorkLog,
   MarkWikiSeenInput,
   MarkWikiSeenOutput,
   WikiChangesPage,
@@ -92,7 +75,6 @@ import type {
   WikiSearchQuery,
   WikiSearchSource,
   WikiDocSource,
-  VocWorkResult,
   WindowMode,
   AppInfo,
   ConnectionTestResult,
@@ -170,7 +152,6 @@ const onSnapshot = eventChannel<Snapshot>(IPC.snapshot, isObject);
 const onSnapshotGone = eventChannel<string>(IPC.snapshotGone, (v) => typeof v === 'string' && v.length <= 2000);
 const onQueue = eventChannel<QueueItem[]>(IPC.queue, Array.isArray);
 const onReflect = eventChannel<ReflectRun>(IPC.reflect, isObject);
-const onVocBoard = eventChannel<VocBoard>(IPC.vocBoard, isObject);
 const onTeamSync = eventChannel<TeamSyncStatus>(IPC.teamSync, isObject);
 const onTeamTasks = eventChannel<TeamTaskBoard>(IPC.teamTasks, isObject);
 const onInbox = eventChannel<InboxState>(IPC.inbox, isObject);
@@ -291,68 +272,6 @@ function withOptional(out: Record<string, unknown>, key: string, value: unknown)
   return out;
 }
 
-/**
- * VOC 설정에서 알려진 필드만(목록은 얕게 복사). loginId 는 보내지 않는다 — 기억한 아이디는 로그인 대화상자만 바꾼다
- * (main 도 설정 대화상자의 저장에서는 지금 값을 지킨다)
- */
-function pickVocSettings(settings: VocSettings): unknown {
-  if (!settings || typeof settings !== 'object') return settings;
-  const s = settings as Partial<Record<keyof VocSettings, unknown>>;
-  const out: Record<string, unknown> = {
-    memberIds: pickList(s.memberIds),
-    systems: pickList(s.systems),
-    showAllUnassigned: s.showAllUnassigned,
-    pollMinutes: s.pollMinutes,
-  };
-  withOptional(out, 'myId', s.myId);
-  withOptional(out, 'apiUrl', s.apiUrl);
-  return withOptional(out, 'jarPath', s.jarPath);
-}
-
-/**
- * VOC 처리 입력에서 알려진 필드만. expected(확인 대화상자가 보인 지금 값 — main 이 쓰기 직전 다시 읽은 값과 비교한다)는
- * 알려진 키만 얕게 골라 보낸다(값 검사는 main 의 parseVocExpected)
- */
-function pickVocAction(input: VocActionInput): unknown {
-  if (!input || typeof input !== 'object') return input;
-  const i = input as Partial<Record<keyof VocActionInput, unknown>>;
-  const out: Record<string, unknown> = { actionId: i.actionId, kind: i.kind, ticketId: i.ticketId, value: i.value };
-  const e = i.expected;
-  if (e && typeof e === 'object' && !Array.isArray(e)) {
-    const x = e as Record<string, unknown>;
-    const expected: Record<string, unknown> = {};
-    for (const key of ['status', 'assigneeId', 'priority', 'ictDue']) withOptional(expected, key, x[key]);
-    out.expected = expected;
-  } else {
-    withOptional(out, 'expected', e);
-  }
-  return out;
-}
-
-/** VOC 로그인 입력에서 알려진 필드만(비밀번호는 main 으로 한 번 넘기고 여기서는 들고 있지 않는다) */
-function pickVocLogin(input: VocLoginInput): unknown {
-  if (!input || typeof input !== 'object') return input;
-  const i = input as Partial<Record<keyof VocLoginInput, unknown>>;
-  return { loginId: i.loginId, password: i.password, remember: i.remember };
-}
-
-/** VOC 등록 입력에서 알려진 필드만 */
-function pickVocCreate(input: VocCreateInput): unknown {
-  if (!input || typeof input !== 'object') return input;
-  const i = input as Partial<Record<keyof VocCreateInput, unknown>>;
-  const out: Record<string, unknown> = {
-    createId: i.createId,
-    taskId: i.taskId,
-    title: i.title,
-    description: i.description,
-    customerId: i.customerId,
-    system: i.system,
-    requestType: i.requestType,
-    priority: i.priority,
-  };
-  return withOptional(out, 'assigneeId', i.assigneeId);
-}
-
 /** 객체에서 이 키들만 얕게(값 검사는 main) */
 function pickFields(input: unknown, keys: readonly string[]): unknown {
   if (!input || typeof input !== 'object') return input;
@@ -370,7 +289,7 @@ function pickNotify(input: NotifySettings): unknown {
     unknown
   >;
   const kinds = (input as { kinds?: unknown }).kinds;
-  out.kinds = kinds && typeof kinds === 'object' ? pickFields(kinds, ['due', 'vocSla', 'vocAssign', 'morning']) : kinds;
+  out.kinds = kinds && typeof kinds === 'object' ? pickFields(kinds, ['due', 'morning']) : kinds;
   return out;
 }
 
@@ -400,21 +319,6 @@ function pickTeamSave(input: SaveTeamTaskInput): unknown {
   return out;
 }
 
-/** V4 쓰기 입력에서 알려진 필드만(worklog·email 은 알려진 키만, 목록은 얕게 복사 — 값 검사는 main 의 requireVocWorkInput) */
-function pickVocWork(input: VocWorkInput): unknown {
-  if (!input || typeof input !== 'object') return input;
-  const i = input as Partial<Record<keyof VocWorkInput, unknown>>;
-  const out = pickFields(i, ['actionId', 'kind', 'ticketId', 'expectedStatus', 'workLogId']) as Record<string, unknown>;
-  if (i.worklog !== undefined) out.worklog = pickFields(i.worklog, ['hours', 'date', 'note']);
-  if (i.email && typeof i.email === 'object') {
-    const e = i.email as Record<string, unknown>;
-    out.email = { to: pickList(e.to), cc: pickList(e.cc), replyIds: pickList(e.replyIds) };
-  } else if (i.email !== undefined) {
-    out.email = i.email;
-  }
-  return out;
-}
-
 /** 메일 상태 바꾸기 입력에서 알려진 필드만(키 목록은 얕게 복사, change 는 알려진 키만 — 값 검사는 main 의 requireSetMailStateInput) */
 function pickMailState(input: SetMailStateInput): unknown {
   if (!input || typeof input !== 'object') return input;
@@ -440,12 +344,6 @@ function pickSendMail(input: SendMailReplyInput): unknown {
     quoteOriginal: i.quoteOriginal,
     archiveAfter: i.archiveAfter,
   };
-}
-
-/** 메일만 VOC 등록 입력에서 알려진 필드만 */
-function pickMailVocCreate(input: MailVocCreateInput): unknown {
-  if (!input || typeof input !== 'object') return input;
-  return pickFields(input, ['createId', 'path', 'title', 'description', 'customerId', 'system', 'requestType', 'priority', 'assigneeId']);
 }
 
 const api: RadarAPI = {
@@ -512,44 +410,6 @@ const api: RadarAPI = {
   getMailSettings: () => invoke<MailSettings>(IPC.getMailSettings),
 
   saveMailSettings: (settings) => invoke<MailSettings>(IPC.saveMailSettings, pickMailSettings(settings)),
-
-  // ---- 2.6단계
-  getVocBoard: () => invoke<VocBoard>(IPC.getVocBoard),
-
-  onVocBoard,
-
-  refreshVoc: () => invoke<VocBoard>(IPC.refreshVoc),
-
-  getVocTicket: (ticketId) => invoke<VocTicketDetail>(IPC.getVocTicket, ticketId),
-
-  getVocDirectory: () => invoke<VocDirectory>(IPC.getVocDirectory),
-
-  getVocSettings: () => invoke<VocSettings>(IPC.getVocSettings),
-
-  saveVocSettings: (settings) => invoke<VocSettings>(IPC.saveVocSettings, pickVocSettings(settings)),
-
-  vocAction: (input) => invoke<VocActionResult>(IPC.vocAction, pickVocAction(input)),
-
-  checkVocText: (text) => invoke<string[]>(IPC.checkVocText, text),
-
-  getVocCreateContext: (taskId) => invoke<VocCreateContext | null>(IPC.getVocCreateContext, taskId),
-
-  createVocTicket: (input) => invoke<VocCreateResult>(IPC.createVocTicket, pickVocCreate(input)),
-
-  openVocWeb: (ticketId) => invoke<void>(IPC.openVocWeb, ticketId),
-
-  vocLogin: (input) => invoke<VocLoginResult>(IPC.vocLogin, pickVocLogin(input)),
-
-  // ---- 2.6단계 V4(명세 §14)
-  getVocWorkLogs: (ticketId) => invoke<VocWorkLog[]>(IPC.getVocWorkLogs, ticketId),
-
-  getVocEmailLogs: (ticketId) => invoke<VocEmailLog[]>(IPC.getVocEmailLogs, ticketId),
-
-  vocWork: (input) => invoke<VocWorkResult>(IPC.vocWork, pickVocWork(input)),
-
-  vocFile: (input) => invoke<VocFileResult>(IPC.vocFile, pickFields(input, ['ticketId', 'fileId', 'mode'])),
-
-  openVocFile: (input) => invoke<void>(IPC.openVocFile, pickFields(input, ['ticketId', 'fileId', 'how'])),
 
   // 2.7단계(처음 실행 점검)
   getSetup: () => invoke<SetupStatus>(IPC.getSetup),
@@ -659,8 +519,6 @@ const api: RadarAPI = {
   getMailReplyContext: (path: string) => invoke<ReplyContext | null>(IPC.getMailReplyContext, path),
   draftMailReply: (input: MailReplyDraftInput) => invoke<ReplyDraft>(IPC.draftMailReply, pickFields(input, ['path', 'note', 'hint'])),
   sendMailReply: (input: SendMailReplyInput) => invoke<SendMailReplyOutput>(IPC.sendMailReply, pickSendMail(input)),
-  getMailVocCreateContext: (path: string) => invoke<MailVocCreateContext | null>(IPC.getMailVocCreateContext, path),
-  createMailVocTicket: (input: MailVocCreateInput) => invoke<VocCreateResult>(IPC.createMailVocTicket, pickMailVocCreate(input)),
   createMailTask: (input: CreateMailTaskInput) =>
     invoke<CreateMailTaskOutput>(IPC.createMailTask, pickFields(input, ['path', 'title', 'pri', 'due'])),
   // 2.14단계 — 경로는 보내지 않는다(main 이 키로 찾는다)
@@ -691,7 +549,6 @@ const api: RadarAPI = {
   importDotEnvAccount: () => invoke<SettingsSectionView>(IPC.importDotEnvAccount),
   getTeamDefaults: (opts?: { refresh?: boolean }) => invoke<TeamDefaultsView>(IPC.getTeamDefaults, { refresh: opts?.refresh === true }),
   pickFolder: (purpose: 'personalWiki' | 'teamLocal') => invoke<string | null>(IPC.pickFolder, purpose),
-  vocLogout: () => invoke<void>(IPC.vocLogout),
   getAppInfo: () => invoke<AppInfo>(IPC.getAppInfo),
   checkForUpdate: () => invoke<UpdateCheckResult>(IPC.checkForUpdate),
   openAppFolder: (which: 'data' | 'logs') => invoke<void>(IPC.openAppFolder, which),
@@ -705,19 +562,11 @@ const api: RadarAPI = {
 
 /**
  * 공개판(src/shared/edition.ts)에서 가린 기능의 함수. 내보내지 않으면 화면의 「앱 연결에 이 기능이 있는가」 검사가 그 화면을 숨긴다.
- * 「나」(담당 이름)는 팀 할 일·VOC 에만 쓴다.
+ * 「나」(담당 이름)는 팀 할 일에만 쓴다.
  */
 const HIDDEN_API: ReadonlyArray<readonly [boolean, readonly (keyof RadarAPI)[]]> = [
-  [
-    FEATURES.voc,
-    [
-      'getVocBoard', 'onVocBoard', 'refreshVoc', 'getVocTicket', 'getVocDirectory', 'getVocSettings', 'saveVocSettings', 'vocAction',
-      'checkVocText', 'getVocCreateContext', 'createVocTicket', 'openVocWeb', 'vocLogin', 'getVocWorkLogs', 'getVocEmailLogs', 'vocWork',
-      'vocFile', 'openVocFile', 'getMailVocCreateContext', 'createMailVocTicket', 'vocLogout',
-    ],
-  ],
   [FEATURES.teamWiki, ['getTeamSync', 'setTeamSync', 'runTeamSync', 'openTeamWiki', 'onTeamSync', 'getTeamTasks', 'onTeamTasks', 'saveTeamTask', 'openTeamDoc', 'getTeamDefaults']],
-  [FEATURES.voc || FEATURES.teamWiki, ['getMe', 'saveMe']],
+  [FEATURES.teamWiki, ['getMe', 'saveMe']],
   [FEATURES.localLlm, ['getMailAnalysis', 'analyzeMail', 'onMailAnalysis']],
 ];
 

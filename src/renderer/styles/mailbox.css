@@ -1,4 +1,4 @@
-/* 메일함 화면(2.10단계 명세 §8): 내비 오른쪽 전체 = 필터 | 스레드 목록 | 읽기. 회신·VOC 등록은 두 열(가운데 | 오른쪽 참고).
+/* 메일함 화면(2.10단계 명세 §8): 내비 오른쪽 전체 = 필터 | 스레드 목록 | 읽기. 회신은 두 열(가운데 | 오른쪽 참고).
    사이드바 메일 블록(§9)과 내비 [메일]의 회신 필요 점도 여기에 둔다. 색·글꼴은 tokens.css 만 쓴다. */
 
 /* ── 화면 틀 ── */
@@ -462,10 +462,6 @@
   color: var(--amber);
 }
 
-.mb-action-badge {
-  min-height: var(--hit);
-}
-
 .mb-more-menu {
   position: relative;
 }
@@ -661,7 +657,7 @@ button.mb-thread-item:hover {
   margin-left: auto;
 }
 
-/* ── 회신·VOC 등록 화면 ── */
+/* ── 회신 화면 ── */
 .mb-sub-main {
   min-width: 0;
   min-height: 0;
@@ -716,10 +712,6 @@ button.mb-thread-item:hover {
   flex: 1 1 240px;
 }
 
-.mb-linked-note--ok {
-  border-color: var(--cyan);
-}
-
 .mb-reply-form {
   display: flex;
   flex-direction: column;
@@ -767,13 +759,6 @@ button.mb-thread-item:hover {
   flex-direction: column;
   gap: 4px;
   font-size: var(--fs-12-5);
-}
-
-.mb-aside-list--text {
-  padding-left: 16px;
-  list-style: disc;
-  gap: 6px;
-  color: var(--text-body);
 }
 
 /* ── 내비 [메일] 회신 필요 점(§8-1) ── */

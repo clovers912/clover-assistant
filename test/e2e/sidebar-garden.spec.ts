@@ -1,5 +1,5 @@
 // 사이드바 정원(포크 2026-12-14 — 설계 docs/superpowers/specs/2026-12-14-sidebar-garden-design.md) e2e:
-// 위키 할 일 목록 · VOC 칸 대신 이번 주 할 일 · 화분 · 호랑이. 추가 → 체크하면 잎 · 다 끝내면 네잎 · 들판 · 한마디. 먼저 `npm run package`.
+// 위키 할 일 목록 대신 이번 주 할 일 · 화분 · 호랑이. 추가 → 체크하면 잎 · 다 끝내면 네잎 · 들판 · 한마디. 먼저 `npm run package`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
@@ -23,12 +23,11 @@ test.describe('사이드바 정원', () => {
     if (app) await closeApp(app);
   });
 
-  test('위키 할 일 목록 · VOC 칸 대신 이번 주 할 일 · 화분 · 호랑이', async () => {
+  test('위키 할 일 목록 대신 이번 주 할 일 · 화분 · 호랑이', async () => {
     await expect(sidebar.getByTestId('sb-garden')).toBeVisible();
     await expect(sidebar.getByTestId('weekly-panel')).toHaveAttribute('data-variant', 'sidebar');
     await expect(sidebar.getByTestId('weekly-report')).toHaveCount(0);
     await expect(sidebar.getByTestId('task-row')).toHaveCount(0);
-    await expect(sidebar.getByTestId('sidebar-voc')).toHaveCount(0);
     await expect(sidebar.getByTestId('clover-pot')).toHaveAttribute('data-leaves', '0');
     await expect(sidebar.getByTestId('sb-tiger')).toBeVisible();
   });

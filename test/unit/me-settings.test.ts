@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { APP_SETTINGS_FILE, AppSettingsStore, checkMeSettings, parseAppSettings } from '../../src/main/appSettings';
-import { FOCUS_QUEUE_VIEW, FOCUS_SETTINGS_ME, FOCUS_SETTINGS_NOTIFY, FOCUS_SETUP_VIEW, FOCUS_VOC_VIEW } from '../../src/renderer/api';
+import { FOCUS_QUEUE_VIEW, FOCUS_SETTINGS_ME, FOCUS_SETTINGS_NOTIFY, FOCUS_SETUP_VIEW } from '../../src/renderer/api';
 import * as M from '../../src/renderer/lib/me';
 import * as S from '../../src/renderer/lib/setup';
 import { countMine, isMine, meInfoOf, meNameProblem, myNames, normName, ownersOf, splitAliases } from '../../src/shared/team';
-import type { SetupStatus, VocBoard } from '../../src/shared/types';
+import type { SetupStatus } from '../../src/shared/types';
 
 const temps: string[] = [];
 afterEach(() => {
@@ -46,11 +46,10 @@ describe('이름 규칙(shared/team)', () => {
     for (const bad of ['홍[길동', '홍]길동', '홍,길동', '홍\n길동', '홍\u0007']) expect(meNameProblem(bad)).not.toBeNull();
   });
 
-  it('myNames: 설정 이름이 없으면 VOC 이름, 다른 표기를 더하고 같은 normName 은 하나로', () => {
-    expect(myNames({ name: '홍길동', aliases: ['길동'] }, '김철수')).toEqual({ names: ['홍길동', '길동'], source: 'settings' });
-    expect(myNames({ aliases: ['길동', ' 홍 길동'] }, '홍길동')).toEqual({ names: ['홍길동', '길동'], source: 'voc' });
-    expect(myNames(undefined, undefined)).toEqual({ names: [], source: 'none' });
-    expect(myNames({ aliases: ['hong'] }, undefined)).toEqual({ names: ['hong'], source: 'none' });
+  it('myNames: 설정 이름에 다른 표기를 더하고 같은 normName 은 하나로(이름이 없으면 source none)', () => {
+    expect(myNames({ name: '홍길동', aliases: ['길동', ' 홍 길동'] })).toEqual({ names: ['홍길동', '길동'], source: 'settings' });
+    expect(myNames(undefined)).toEqual({ names: [], source: 'none' });
+    expect(myNames({ aliases: ['hong'] })).toEqual({ names: ['hong'], source: 'none' });
   });
 
   it('isMine·countMine: 대소문자·공백을 보지 않는다', () => {
@@ -63,8 +62,8 @@ describe('이름 규칙(shared/team)', () => {
   });
 
   it('meInfoOf: getMe 결과 모양', () => {
-    expect(meInfoOf(undefined, '홍길동')).toEqual({ settings: { aliases: [] }, vocName: '홍길동', effective: ['홍길동'], source: 'voc' });
-    expect(meInfoOf({ name: '홍길동', aliases: ['길동'] }, undefined)).toEqual({
+    expect(meInfoOf(undefined)).toEqual({ settings: { aliases: [] }, effective: [], source: 'none' });
+    expect(meInfoOf({ name: '홍길동', aliases: ['길동'] })).toEqual({
       settings: { name: '홍길동', aliases: ['길동'] },
       effective: ['홍길동', '길동'],
       source: 'settings',
@@ -111,11 +110,13 @@ describe('앱 설정 — me(2.9단계 §9)', () => {
 });
 
 describe('설정 › 나 화면 상태(renderer/lib/me)', () => {
-  const info = { settings: { name: '홍길동', aliases: ['길동'] }, vocName: '홍길동', effective: ['홍길동', '길동'], source: 'settings' };
+  const info = { settings: { name: '홍길동', aliases: ['길동'] }, effective: ['홍길동', '길동'], source: 'settings' };
 
   it('normalizeMe: 모양이 틀리면 null', () => {
     expect(M.normalizeMe(info)).toEqual(info);
-    expect(M.normalizeMe({ ...info, vocName: ' ' })).toEqual({ ...info, vocName: undefined });
+    // 옛 응답의 vocName·source 'voc' 는 받지 않는다
+    expect(M.normalizeMe({ ...info, vocName: '홍길동' })).toEqual(info);
+    expect(M.normalizeMe({ ...info, source: 'voc' })).toBeNull();
     expect(M.normalizeMe({ ...info, source: 'mail' })).toBeNull();
     expect(M.normalizeMe({ ...info, settings: { aliases: 'x' } })).toBeNull();
     expect(M.normalizeMe({ ...info, effective: [1] })).toBeNull();
@@ -137,21 +138,15 @@ describe('설정 › 나 화면 상태(renderer/lib/me)', () => {
     expect(splitAliases('a, ,b')).toEqual(['a', 'b']);
   });
 
-  it('VOC 이름 안내', () => {
-    expect(M.vocNameNote('홍길동')).toBe('VOC 로그인 이름: 홍길동(비워 두면 이것)');
-    expect(M.vocNameNote(undefined)).toBe('VOC 에 로그인하지 않아 기본 이름이 없습니다');
-  });
-
   it('미리보기: 입력하는 동안 내 것을 센다(§12-1 팀 시험 사본의 담당 모양)', () => {
     // 열린 팀 할 일 6건의 담당: 디스크(홍길동) · 점검표(길동) · 방화벽(김담당) · 회의실(미배정) · 라이선스(" 홍 길동 ") · UPS(홍길동, 박담당)
     const owners = [['홍길동'], ['길동'], ['김담당'], [], ['홍 길동'], ['홍길동', '박담당']];
-    expect(M.mePreview({ name: '홍길동', aliases: '' }, undefined, owners, true)).toMatchObject({ mine: 3, total: 6 });
-    expect(M.mePreview({ name: '홍길동', aliases: '길동' }, undefined, owners, true)).toMatchObject({ mine: 4, total: 6 });
-    // 이름을 비우면 VOC 이름
-    expect(M.mePreview({ name: '', aliases: '' }, '홍길동', owners, true)).toMatchObject({ mine: 3, names: ['홍길동'] });
-    expect(M.mePreview({ name: '', aliases: '' }, undefined, owners, true)).toMatchObject({ mine: 0, names: [] });
-    expect(M.mePreview({ name: '홍길동', aliases: '' }, undefined, owners, false).note).toBe('팀 위키 동기화가 꺼져 있습니다');
-    expect(M.mePreview({ name: '홍길동', aliases: '' }, undefined, null, true).note).toBeTruthy();
+    expect(M.mePreview({ name: '홍길동', aliases: '' }, owners, true)).toMatchObject({ mine: 3, total: 6 });
+    expect(M.mePreview({ name: '홍길동', aliases: '길동' }, owners, true)).toMatchObject({ mine: 4, total: 6 });
+    // 이름을 비우면 내 것이 없다
+    expect(M.mePreview({ name: '', aliases: '' }, owners, true)).toMatchObject({ mine: 0, names: [] });
+    expect(M.mePreview({ name: '홍길동', aliases: '' }, owners, false).note).toBe('팀 위키 동기화가 꺼져 있습니다');
+    expect(M.mePreview({ name: '홍길동', aliases: '' }, null, true).note).toBeTruthy();
   });
 });
 
@@ -161,40 +156,29 @@ const OK: SetupStatus = {
   mail: { ok: true },
   seen: true,
 };
-const board = (over: Partial<VocBoard>): VocBoard => ({
-  state: 'ok',
-  lanes: [],
-  totals: { team: 0, unassigned: 0, slaExceeded: 0, slaWarning: 0 },
-  ...over,
-});
 
 describe('내비 — 쓸 수 없는 메뉴(2.9단계 §1)', () => {
   it('모두 있으면 없음', () => {
-    expect(S.navAvailability({ status: OK, hasSnapshot: true, board: board({}) })).toEqual({});
+    expect(S.navAvailability({ status: OK, hasSnapshot: true })).toEqual({});
     // 점검 전(모름)이면 흐리게 하지 않는다
-    expect(S.navAvailability({ status: null, hasSnapshot: false, board: null })).toEqual({});
+    expect(S.navAvailability({ status: null, hasSnapshot: false })).toEqual({});
   });
 
   it('위키 없음: 할 일·반영 대기', () => {
     const noWiki = { ...OK, wiki: { ...OK.wiki, ok: false } };
-    expect(S.navAvailability({ status: noWiki, hasSnapshot: false, board: null })).toEqual({
+    expect(S.navAvailability({ status: noWiki, hasSnapshot: false })).toEqual({
       tasks: '위키 없음',
       queue: '개인 위키가 없어 반영할 수 없습니다',
     });
     // 팀 위키 할 일로 스냅샷이 있으면 할 일은 쓸 수 있다
-    expect(S.navAvailability({ status: noWiki, hasSnapshot: true, personalMissing: true, board: null })).toEqual({
+    expect(S.navAvailability({ status: noWiki, hasSnapshot: true, personalMissing: true })).toEqual({
       queue: '개인 위키가 없어 반영할 수 없습니다',
     });
   });
 
-  it('claude 없음 → 반영 대기, VOC 설정 필요 → VOC', () => {
+  it('claude 없음 → 반영 대기', () => {
     const noClaude = { ...OK, claude: { ...OK.claude, ok: false } };
-    expect(S.navAvailability({ status: noClaude, hasSnapshot: true, board: board({ state: 'notConfigured', message: 'voc-cli 없음' }) })).toEqual({
-      queue: 'Claude Code 없음',
-      voc: 'voc-cli 없음',
-    });
-    // 로그인 필요는 흐리게 하지 않는다(글자로만)
-    expect(S.navAvailability({ status: OK, hasSnapshot: true, board: board({ state: 'login' }) })).toEqual({});
+    expect(S.navAvailability({ status: noClaude, hasSnapshot: true })).toEqual({ queue: 'Claude Code 없음' });
   });
 
   it('문장은 「설정 › 점검」을 가리킨다', () => {
@@ -203,10 +187,9 @@ describe('내비 — 쓸 수 없는 메뉴(2.9단계 §1)', () => {
   });
 
   it('설정 칸 초점 표시는 서로·다른 화면 표시와 겹치지 않는다', () => {
-    const all = [FOCUS_SETUP_VIEW, FOCUS_SETTINGS_ME, FOCUS_SETTINGS_NOTIFY, FOCUS_QUEUE_VIEW, FOCUS_VOC_VIEW];
+    const all = [FOCUS_SETUP_VIEW, FOCUS_SETTINGS_ME, FOCUS_SETTINGS_NOTIFY, FOCUS_QUEUE_VIEW];
     expect(new Set(all).size).toBe(all.length);
     expect(FOCUS_SETTINGS_ME).toBe('view:settings:me');
     expect(FOCUS_SETTINGS_NOTIFY).toBe('view:settings:notify');
-    expect(FOCUS_SETTINGS_ME.startsWith(`${FOCUS_VOC_VIEW}:`)).toBe(false);
   });
 });

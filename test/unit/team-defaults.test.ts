@@ -14,7 +14,6 @@ import {
   teamServerProblem,
 } from '../../src/main/settings/teamDefaults';
 import { DEFAULT_SMTP_HOST } from '../../src/main/mail/account';
-import { VOC_DEFAULT_API_URL } from '../../src/main/voc/api';
 
 const dirs: string[] = [];
 function tempDir(): string {
@@ -37,7 +36,6 @@ const GOOD = {
   version: 1,
   mailIn: { host: '10.0.0.7', port: 995, ssl: true, intervalMinutes: 10 },
   mailOut: { host: '10.0.0.8', port: 465, security: 'ssl' },
-  voc: { apiUrl: 'https://10.0.0.9:11300' },
   update: { url: 'off' },
 };
 
@@ -60,7 +58,6 @@ describe('parseTeamDefaults', () => {
     expect(r.problems).toEqual([]);
     expect(r.values.mailIn).toEqual({ host: '10.0.0.7', port: 995, ssl: true, intervalMinutes: 10 });
     expect('ai' in r.values).toBe(false);
-    expect(r.values.voc?.apiUrl).toBe('https://10.0.0.9:11300');
   });
 
   it('version 이 1 이 아니면 전체 버림', () => {
@@ -102,10 +99,11 @@ describe('parseTeamDefaults: 비밀이 가는 서버(검토 — 팀 파일로 �
     expect(teamServerProblem(`evil${base}`, DEFAULT_SMTP_HOST)).not.toBeNull();
   });
 
-  it('VOC 주소는 내장 VOC 도메인이나 사설망 IP 만', () => {
-    expect(parseTeamDefaults({ version: 1, voc: { apiUrl: 'https://voc.attacker.example' } }).values.voc).toBeUndefined();
-    const host = new URL(VOC_DEFAULT_API_URL).hostname;
-    expect(parseTeamDefaults({ version: 1, voc: { apiUrl: `https://${host}:443` } }).values.voc?.apiUrl).toBeDefined();
+  it('옛 파일의 voc 칸은 읽지 않고 문제로도 세지 않는다', () => {
+    const r = parseTeamDefaults({ ...GOOD, voc: { apiUrl: 'https://10.0.0.9:11300' } });
+    expect(r.problems).toEqual([]);
+    expect('voc' in r.values).toBe(false);
+    expect(r.values.mailIn).toEqual(GOOD.mailIn);
   });
 
   it("업데이트 서버는 끄기('off')만 — 다른 주소는 버림", () => {

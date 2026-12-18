@@ -1,6 +1,6 @@
 // 트레이·작업 표시줄 상태(2.12단계 명세 §1-1~§1-4·§2): 알림함·스냅샷·문제 목록 → 트레이 단계·툴팁·메뉴 글자·오버레이 수.
 // electron 없음 — 순수 함수(시험은 vitest). 툴팁·메뉴·오버레이 설명에는 건수와 종류 이름만 넣는다(할 일·티켓 제목·고객 이름 없음 — DESIGN §13-1 ⑦).
-import type { InboxState, Snapshot, TeamSyncStatus, TrayLevel, VocBoard } from '../../shared/types';
+import type { InboxState, Snapshot, TeamSyncStatus, TrayLevel } from '../../shared/types';
 
 export interface ShellView {
   level: TrayLevel;
@@ -23,7 +23,6 @@ export const TEAM_ERROR_PROBLEM_MS = 30 * 60_000;
 
 /** 문제 목록의 짧은 이름(§1-4) */
 export const PROBLEM = {
-  vocLogin: 'VOC 로그인 필요',
   teamError: '팀 위키 동기화 오류',
   teamPaused: '팀 위키 확인 필요',
   wikiMissing: '위키 폴더 없음',
@@ -31,7 +30,6 @@ export const PROBLEM = {
 } as const;
 
 export interface ProblemInput {
-  board: Pick<VocBoard, 'state'> | null;
   team: Pick<TeamSyncStatus, 'enabled' | 'phase' | 'lastOkAt'> | null;
   /** 개인 위키 폴더가 있는가 */
   wikiOk: boolean;
@@ -43,7 +41,6 @@ export interface ProblemInput {
 /** 문제 목록(짧은 이름만) */
 export function problemList(input: ProblemInput): string[] {
   const out: string[] = [];
-  if (input.board?.state === 'login') out.push(PROBLEM.vocLogin);
   const team = input.team;
   const teamOn = team?.enabled === true;
   if (team && teamOn) {
@@ -67,10 +64,10 @@ export interface ShellInput {
   problems: readonly string[];
 }
 
-/** 오늘 마감 열린 할 일(VOC 제외 — 아침 요약의 dueToday 와 같은 셈) */
+/** 오늘 마감 열린 할 일(아침 요약의 dueToday 와 같은 셈) */
 function dueTodayOf(snapshot: Snapshot | null, today: string): number {
   if (!snapshot || snapshot.week?.today !== today) return 0;
-  return snapshot.tasks.filter((t) => t.source !== 'voc' && t.due === today).length;
+  return snapshot.tasks.filter((t) => t.due === today).length;
 }
 
 /** 오버레이 숫자 글자: 1~9, 10 이상은 9+ */

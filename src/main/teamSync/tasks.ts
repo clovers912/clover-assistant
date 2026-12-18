@@ -1,7 +1,7 @@
 // 팀 위키 할 일 서비스(2.9단계 명세 §3) — 언제 다시 읽을지와 마지막 보드 보관. electron 을 import 하지 않는다.
 //
 // 다시 읽는 때: 시작 · 팀 동기화가 받음·올림·충돌·지움을 끝냈을 때(index.ts) · 사본 폴더 감시(800ms 조용하면) ·
-// 날짜가 바뀔 때 · 설정 › 나 저장 · VOC 보드의 내 이름이 바뀔 때 · 팀 할 일을 쓴 직후. 바뀔 때마다 onBoard 로 넘긴다
+// 날짜가 바뀔 때 · 설정 › 나 저장 · 팀 할 일을 쓴 직후. 바뀔 때마다 onBoard 로 넘긴다
 // (index.ts 가 두 창에 방송하고 내 것만 개인 스냅샷에 합친다).
 import type { Holiday, MeSource, Task, TeamTaskBoard } from '../../shared/types';
 import { buildTeamBoard, emptyTeamBoard, readTeamTasks, TEAM_TEMPLATES_FILE } from '../wiki/teamTasks';
@@ -21,7 +21,7 @@ export interface TeamTaskConfig {
 
 export interface TeamTaskServiceDeps {
   config: () => TeamTaskConfig;
-  /** 나의 이름들(설정 이름 또는 VOC 이름 + 다른 표기) */
+  /** 나의 이름들(설정 이름 + 다른 표기) */
   me: () => { names: string[]; source: MeSource };
   today: () => string;
   holidays: readonly Holiday[];

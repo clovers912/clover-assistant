@@ -1,10 +1,10 @@
-// 설정 칸 6개의 main 쪽(2.13단계 명세 §A·§C·§D·§F). electron 을 import 하지 않는다 — 대화상자·창·VOC 는 index.ts 가 deps 로 준다.
+// 설정 칸 6개의 main 쪽(2.13단계 명세 §A·§C·§D·§F). electron 을 import 하지 않는다 — 대화상자·창은 index.ts 가 deps 로 준다.
 //
 // - view(section): 칸 값·출처(SettingsSectionView). 비밀은 저장됨/없음만.
 // - save(section, patch): 바뀐 필드만 받는다(null = 내 값을 지움). 환경 변수로 잠긴 필드는 무시하고 ignored 로 알린다.
 //   쓰는 순서 app-settings → mail-settings → secrets. 앞이 성공하고 뒤가 실패하면 "일부만 저장했습니다: …".
 // - test(section, draft): 저장 전 초안 값으로 연결 시험(비밀이 비면 저장된 것). 같은 칸 시험이 돌고 있으면 거부.
-// - 바로 적용: 쓰는 쪽(발송·초안·VOC·업데이트)이 부를 때마다 resolver 를 거치므로 저장 즉시 다음 호출에 적용된다(개인 위키만 다시 시작).
+// - 바로 적용: 쓰는 쪽(발송·초안·업데이트)이 부를 때마다 resolver 를 거치므로 저장 즉시 다음 호출에 적용된다(개인 위키만 다시 시작).
 import path from 'node:path';
 import type {
   ClaudeStatusView,
@@ -88,7 +88,7 @@ export const SECTION_FIELDS: Readonly<Record<SettingsSection, readonly string[]>
 /** 칸마다 쓸 수 있는 비밀 */
 const SECTION_SECRET: Readonly<Partial<Record<SettingsSection, SecretKey>>> = { mailIn: 'mailIn.pass', mailOut: 'mailOut.pass', ai: 'ai.llmKey' };
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = ['wiki', 'mailIn', 'mailOut', 'ai', 'info'];
-export const TESTABLE_SECTIONS: readonly TestableSection[] = ['wiki', 'mailIn', 'mailOut', 'ai', 'voc'];
+export const TESTABLE_SECTIONS: readonly TestableSection[] = ['wiki', 'mailIn', 'mailOut', 'ai'];
 /** 글 필드 한도(서명은 mail-settings 검사가 따로 본다) */
 const TEXT_MAX = 8_000;
 const PATCH_KEYS_MAX = 20;
@@ -144,8 +144,6 @@ export interface SettingsServiceDeps {
   builtinUpdateUrl: string;
   /** AI 칸의 Claude Code 상태 */
   claude?: () => ClaudeStatusView;
-  /** VOC 칸 연결 시험(apiUrl 초안 — 없으면 지금 주소) */
-  vocTest?: (apiUrl: string | undefined) => Promise<ConnectionTestResult>;
   onChanged: (section: string) => void;
   log?: (message: string) => void;
 }
@@ -619,11 +617,6 @@ export class SettingsService {
           }
           return await testWikiFolders({ personal, team, testMode: this.deps.testMode });
         }
-        case 'voc': {
-          if (!this.deps.vocTest) return fail('VOC 를 쓸 수 없습니다');
-          const apiUrl = typeof draft.apiUrl === 'string' && draft.apiUrl.trim() !== '' ? draft.apiUrl.trim() : undefined;
-          return await this.deps.vocTest(apiUrl);
-        }
       }
     } finally {
       this.testing.delete(section);
@@ -690,19 +683,16 @@ export class SettingsService {
   }
 
   /** 미리보기: 칸마다 바뀌는 필드 수·건너뛴 것 */
-  previewImport(parsed: ParsedImport, current: { mail: MailSettings | null; voc: Record<string, unknown> | null }): SettingsImportPreview['sections'] {
+  previewImport(parsed: ParsedImport, current: { mail: MailSettings | null }): SettingsImportPreview['sections'] {
     this.dropLocked(parsed);
     const app = this.deps.appSettings.get();
     const out: SettingsImportPreview['sections'] = [];
-    const keys = new Set<string>([...Object.keys(parsed.app), ...(parsed.mail ? ['mail'] : []), ...(parsed.voc ? ['voc'] : []), ...Object.keys(parsed.skipped)]);
+    const keys = new Set<string>([...Object.keys(parsed.app), ...(parsed.mail ? ['mail'] : []), ...Object.keys(parsed.skipped)]);
     for (const key of Object.keys(IMPORT_SECTIONS)) {
       if (!keys.has(key)) continue;
       let changes = 0;
       if (key === 'mail') changes = parsed.mail ? countChanges(current.mail, parsed.mail) : 0;
-      else if (key === 'voc') {
-        const cur = current.voc ? Object.fromEntries(Object.entries(current.voc).filter(([k]) => ['memberIds', 'systems', 'showAllUnassigned', 'pollMinutes', 'apiUrl'].includes(k))) : null;
-        changes = parsed.voc ? countChanges(cur, parsed.voc) : 0;
-      } else if (key === 'teamSync') {
+      else if (key === 'teamSync') {
         const t = parsed.app.teamSync;
         changes = t ? countChanges({ enabled: app.teamSync?.enabled ?? false, remote: app.teamSync?.remote }, { enabled: t.enabled, remote: t.remote }) : 0;
       } else {
@@ -716,9 +706,8 @@ export class SettingsService {
 
   /**
    * 고른 칸만 적용(바로 적용 — 위키 경로는 가져오지 않으므로 다시 시작 없음). 적용한 칸 이름.
-   * voc 는 saveVoc(지금 값과 합쳐 저장 — loginId·myId·jarPath 는 지금 것)
    */
-  applyImport(parsed: ParsedImport, sections: readonly string[], saveVoc: (v: NonNullable<ParsedImport['voc']>) => void): string[] {
+  applyImport(parsed: ParsedImport, sections: readonly string[]): string[] {
     this.dropLocked(parsed);
     const applied: string[] = [];
     const want = new Set(sections);
@@ -740,10 +729,6 @@ export class SettingsService {
       if (want.has('mail') && parsed.mail) {
         this.deps.mailSettings().save(parsed.mail);
         applied.push('mail');
-      }
-      if (want.has('voc') && parsed.voc) {
-        saveVoc(parsed.voc);
-        applied.push('voc');
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

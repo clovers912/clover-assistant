@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { QUNS, qunsReason, quietReasonOf } from '../../src/main/notify/quiet';
 import { QUNS_FAILURE_WARN, createKoffiProbe, type KoffiLike } from '../../src/main/notify/qunsProbe';
 import { DEFAULT_NOTIFY_SETTINGS } from '../../src/shared/notify';
-import { at, board, harness, ticket } from './notifyFixtures';
+import { at, dueSnap, harness, skipMorning } from './notifyFixtures';
 
 describe('QUNS → 보류 이유(§4-1)', () => {
   it('표 전부', () => {
@@ -89,21 +89,23 @@ describe('createKoffiProbe(§4-2)', () => {
   });
 
   it('보낼 것이 없으면 probe 를 부르지 않고, 보낼 것이 있을 때 판정마다 최대 한 번', () => {
-    const h = harness('2026-09-23T09:00');
-    h.service.setBoard(board({ mine: [] }));
-    h.tickAt('2026-09-23T09:01');
+    const h = harness('2026-09-23T16:00');
+    skipMorning(h, '2026-09-23');
+    h.service.setSnapshot(dueSnap('2026-09-23', []));
+    h.tickAt('2026-09-23T16:01');
     expect(h.probeCalls).toBe(0);
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' }), ticket(1005, { slaStatus: 'warning' })] }));
+    h.service.setSnapshot(dueSnap('2026-09-23', ['c:a', 'c:b']));
     expect(h.probeCalls).toBe(1);
     expect(h.toasts).toHaveLength(1);
-    h.tickAt('2026-09-23T09:02');
+    h.tickAt('2026-09-23T16:02');
     expect(h.probeCalls).toBe(1);
   });
 
   it('감지를 쓸 수 없으면 그대로 보낸다', () => {
-    const h = harness('2026-09-23T09:00');
+    const h = harness('2026-09-23T16:00');
+    skipMorning(h, '2026-09-23');
     h.probeAvailable = false;
-    h.service.setBoard(board({ mine: [ticket(1004, { slaStatus: 'exceeded' })] }));
+    h.service.setSnapshot(dueSnap('2026-09-23', ['c:a']));
     expect(h.toasts).toHaveLength(1);
   });
 });

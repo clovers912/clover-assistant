@@ -29,7 +29,7 @@ export const FOCUS_SETTINGS_PREFIX = 'view:settings:';
 /** 설정 › 위키에서 「없음」으로 바꿔 다시 시작을 기다릴 때 restartPending 값(폴더 경로가 아님 — 2.13단계 §C-1) */
 export const WIKI_PENDING_NONE = '(없음)';
 
-export const SETTINGS_TABS = ['check', 'me', 'wiki', 'calendar', 'dashboard', 'mailIn', 'mailOut', 'ai', 'voc', 'notify', 'info'] as const;
+export const SETTINGS_TABS = ['check', 'me', 'wiki', 'calendar', 'dashboard', 'mailIn', 'mailOut', 'ai', 'notify', 'info'] as const;
 export type SettingsTabKey = (typeof SETTINGS_TABS)[number];
 
 /** 'view:settings:<칸>' → 칸. 모양이 틀리거나 모르는 칸이면 null */
@@ -111,26 +111,6 @@ export const IPC = {
   sendReply: 'radar:sendReply',
   getMailSettings: 'radar:getMailSettings',
   saveMailSettings: 'radar:saveMailSettings',
-  // 2.6단계
-  getVocBoard: 'radar:getVocBoard',
-  vocBoard: 'radar:vocBoard', // main → renderer 이벤트
-  refreshVoc: 'radar:refreshVoc',
-  getVocTicket: 'radar:getVocTicket',
-  getVocDirectory: 'radar:getVocDirectory',
-  getVocSettings: 'radar:getVocSettings',
-  saveVocSettings: 'radar:saveVocSettings',
-  vocAction: 'radar:vocAction',
-  checkVocText: 'radar:checkVocText',
-  getVocCreateContext: 'radar:getVocCreateContext',
-  createVocTicket: 'radar:createVocTicket',
-  openVocWeb: 'radar:openVocWeb',
-  vocLogin: 'radar:vocLogin',
-  // 2.6단계 V4(명세 §14)
-  getVocWorkLogs: 'radar:getVocWorkLogs',
-  getVocEmailLogs: 'radar:getVocEmailLogs',
-  vocWork: 'radar:vocWork',
-  vocFile: 'radar:vocFile',
-  openVocFile: 'radar:openVocFile',
   // 2.7단계(처음 실행 점검)
   getSetup: 'radar:getSetup',
   chooseWikiFolder: 'radar:chooseWikiFolder',
@@ -180,8 +160,6 @@ export const IPC = {
   getMailReplyContext: 'radar:getMailReplyContext',
   draftMailReply: 'radar:draftMailReply',
   sendMailReply: 'radar:sendMailReply',
-  getMailVocCreateContext: 'radar:getMailVocCreateContext',
-  createMailVocTicket: 'radar:createMailVocTicket',
   createMailTask: 'radar:createMailTask',
   // 2.14단계(메일 → 위키 지식화)
   queueMailForWiki: 'radar:queueMailForWiki',
@@ -206,7 +184,6 @@ export const IPC = {
   importDotEnvAccount: 'radar:importDotEnvAccount',
   getTeamDefaults: 'radar:getTeamDefaults',
   pickFolder: 'radar:pickFolder',
-  vocLogout: 'radar:vocLogout',
   getAppInfo: 'radar:getAppInfo',
   checkForUpdate: 'radar:checkForUpdate',
   openAppFolder: 'radar:openAppFolder',

@@ -1,8 +1,7 @@
-// 메일 ↔ 할 일·VOC·발송 기록 연결(docs/stage2.10-contract.md §4). electron 을 import 하지 않는 순수 모듈이다.
+// 메일 ↔ 할 일·발송 기록 연결(docs/stage2.10-contract.md §4). electron 을 import 하지 않는 순수 모듈이다.
 // 기존 데이터에서 알 수 있는 범위만 표시한다 — 모두 읽기 전용 판정이다.
 import type { MailIndexEntry, MailKey, MailRowLinks, MailThreadLinks, MailWikiMark, SentMailRecord, Task } from '../../shared/types';
 import { isGroupableThreadKey, normThread } from '../../shared/mailThread';
-import { lineFieldValue } from '../wiki/writeback';
 import type { MailThread } from '../wiki/mailIndex';
 import type { MailMark } from './mailState';
 
@@ -10,8 +9,6 @@ import type { MailMark } from './mailState';
 export interface MailLinkInfo {
   /** task.mail 이 이 메일 경로이거나 task.thread 가 이 메일의 threadKey 인 열린 할 일 */
   tasks: Task[];
-  /** 위 할 일 줄의 [voc::] + 메일함 등록(mark.voc) */
-  voc: string[];
   /** mark.task(메일함에서 만든 줄 — 완료돼 스냅샷에 없어도 남는다) */
   taskFile?: string;
   /** 이 메일 경로로 보낸 회신(최근 것부터) */
@@ -92,7 +89,6 @@ export function computeMailLinks(input: MailLinksInput): MailLinksResult {
   for (const th of input.threads) {
     const mails = th.mailKeys.map((k) => entryByKey.get(k)).filter((e): e is MailIndexEntry => !!e);
     const threadTasks = new Map<string, Task>();
-    const threadVoc: string[] = [];
     const threadSent: SentMailRecord[] = [];
     let taskFiles = 0;
 
@@ -104,25 +100,18 @@ export function computeMailLinks(input: MailLinksInput): MailLinksResult {
       for (const t of [...(byPathTasks.get(e.path) ?? []), ...(byPathTasks.get(e.key) ?? []), ...(isGroupableThreadKey(e.threadKey) ? byThreadTasks.get(e.threadKey) ?? [] : [])]) {
         if (!tasks.includes(t)) tasks.push(t);
       }
-      const voc: string[] = [];
-      for (const t of tasks) {
-        const v = typeof t.rawLine === 'string' ? lineFieldValue(t.rawLine, 'voc') : undefined;
-        if (v && !voc.includes(v)) voc.push(v);
-      }
-      if (mark?.voc?.number && !voc.includes(mark.voc.number)) voc.push(mark.voc.number);
       const sent = sentByPath.get(e.path) ?? [];
       let replyGuess: string | undefined;
       if (!e.mine) {
         const later = mails.slice(i + 1).find((m) => m.mine && m.dateMs > e.dateMs);
         if (later) replyGuess = later.date;
       }
-      const info: MailLinkInfo = { tasks, voc, sent };
+      const info: MailLinkInfo = { tasks, sent };
       if (mark?.task?.file) info.taskFile = mark.task.file;
       if (replyGuess) info.replyGuess = replyGuess;
       byMail.set(e.key, info);
 
       for (const t of tasks) threadTasks.set(t.id, t);
-      for (const v of voc) if (!threadVoc.includes(v)) threadVoc.push(v);
       for (const r of sent) if (!threadSent.includes(r)) threadSent.push(r);
       if (info.taskFile) taskFiles++;
     }
@@ -143,7 +132,6 @@ export function computeMailLinks(input: MailLinksInput): MailLinksResult {
     }
 
     const row: MailRowLinks = { tasks: threadTasks.size + taskFiles };
-    if (threadVoc.length > 0) row.voc = threadVoc[0];
     if (replied) row.replied = replied;
     // 위키 반영(2.14 §7-2): 대기·반영 중 메일이 하나라도 있으면 queued, 아니면 반영된 메일이 있으면 done
     if (input.wiki) {
@@ -160,7 +148,6 @@ export function computeMailLinks(input: MailLinksInput): MailLinksResult {
         status: t.status,
         ...(t.mail ? { mail: t.mail } : {}),
       })),
-      voc: threadVoc,
       sent: threadSent.map((r) => ({
         at: r.at,
         to: [...r.to],

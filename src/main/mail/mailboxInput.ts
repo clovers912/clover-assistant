@@ -7,7 +7,6 @@ import type {
   MailReplyDraftInput,
   MailStateChange,
   MailThreadQuery,
-  MailVocCreateInput,
   QueueMailInput,
   SendMailReplyInput,
   SetMailStateInput,
@@ -15,7 +14,6 @@ import type {
 import { MAIL_KEY_RE, MAIL_THREAD_ID_RE } from '../../shared/mailThread';
 import { REPLY_LIMITS } from '../../shared/reply';
 import { MAX_REL_PATH_LENGTH } from '../config';
-import { requireVocCreateInput } from '../voc/ipcInput';
 import { isValidYmd } from '../wiki/calendar';
 import { isUnderMailAttachments, normalizeMailPath } from '../wiki/mail';
 import { SEND_ID_RE, requireAddressList } from './sendReply';
@@ -186,14 +184,6 @@ export function requireSendMailReplyInput(raw: unknown): SendMailReplyInput {
     quoteOriginal: raw.quoteOriginal,
     archiveAfter: raw.archiveAfter,
   };
-}
-
-/** 메일만 VOC 등록(§7-2): 2.6 requireVocCreateInput 규칙에서 taskId 대신 path */
-export function requireMailVocCreateInput(raw: unknown): MailVocCreateInput {
-  if (!isRecord(raw)) throw new Error('잘못된 요청입니다: VOC 등록 입력이 객체가 아닙니다');
-  const p = requireMailPath(raw.path);
-  const { taskId: _ignored, ...rest } = requireVocCreateInput({ ...raw, taskId: 'mail' });
-  return { ...rest, path: p };
 }
 
 /** [할 일로] 제목에 쓸 수 없는 글자: 대괄호(필드)·#(태그)·제어 문자(줄바꿈 포함) */

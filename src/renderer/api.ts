@@ -38,19 +38,3 @@ export const FOCUS_PENDING_VIEW = 'view:pending';
 /** 풀스크린을 열 때 "맥락" 화면을 보이라는 표시(3단계 명세 §2 — 포크) */
 export const FOCUS_CONTEXT_VIEW = 'view:context';
 
-/** 풀스크린을 열 때 "VOC" 화면을 보이라는 표시(사이드바 상태 줄의 VOC — 2.6단계 명세 §3-2) */
-export const FOCUS_VOC_VIEW = 'view:voc';
-
-/**
- * 풀스크린 "VOC" 화면을 열고 로그인 대화상자를 띄우라는 표시(2.6단계 명세 §13 — 사이드바 'VOC 로그인 필요'·할 일 상세의 [로그인]).
- * 'view:voc:' 로 시작하지 않아 티켓 고르기(vocFocusId)와 겹치지 않는다
- */
-export const FOCUS_VOC_LOGIN = 'view:voc-login';
-
-/**
- * VOC 화면에서 그 티켓을 고르라는 표시 'view:voc:<번호 또는 내부 id>'. setMode('full', vocFocusId('VOC-2026-0001')) 로 보낸다
- * (풀스크린 창 안에서 불러도 된다 — main 이 그 창에 초점 요청을 보낸다). 보드에 없는 티켓이면 화면만 연다.
- */
-export function vocFocusId(ref: string | number): string {
-  return `${FOCUS_VOC_VIEW}:${String(ref).trim()}`;
-}

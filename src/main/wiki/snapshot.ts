@@ -201,7 +201,6 @@ export function buildSnapshot(opts: BuildOptions): Snapshot {
   // ---- 1-1. 큐레이션 항목
   for (const item of items) {
     // g 가 voc 인 항목은 VOC 시스템에서 읽어온 건이다 — 처리·종결도 VOC 에서 하므로 할 일에 넣지 않는다.
-    // 내가 담당인 진행 중 티켓은 VOC 보드(source 'voc')로 따로 들어온다.
     if (item.g === CURATED_VOC_GROUP) continue;
     const task: Task = {
       id: curatedId(item.t),

@@ -1,7 +1,7 @@
-// 2.13단계 설정 화면(docs/stage2.13-contract.md §F-4) — 왼쪽 세로 목록 9칸 · 팀 기본값 점선 · 메일 받기·보내기·AI·VOC·위키·정보 칸 ·
+// 2.13단계 설정 화면(docs/stage2.13-contract.md §F-4) — 왼쪽 세로 목록 · 팀 기본값 점선 · 메일 받기·보내기·AI·위키·정보 칸 ·
 // 점검 [고치기] · 되돌리기·떠나기 확인 · 회신 작성 칸의 초안 엔진 표시. main 쪽 채널 시험은 stage213-api.spec.ts.
-// 가짜 서버는 모두 127.0.0.1: 가짜 POP3(test/fixtures/fake-pop3-server.mjs)·가짜 SMTP·가짜 LLM(fake-llm-server.mjs)·가짜 VOC 서버.
-// 실제 위키·NAS·메일·VOC·LLM 서버는 부르지 않는다. 먼저 `npm run package`.
+// 가짜 서버는 모두 127.0.0.1: 가짜 POP3(test/fixtures/fake-pop3-server.mjs)·가짜 SMTP·가짜 LLM(fake-llm-server.mjs).
+// 실제 위키·NAS·메일·LLM 서버는 부르지 않는다. 먼저 `npm run package`.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +11,6 @@ import { test, expect, type ElectronApplication, type Page } from '@playwright/t
 import { CALENDAR_ENABLED, MAIL_RECEIVE_OPTIONAL, REPLY_DRAFT_ENABLED } from '../../src/shared/fork';
 import {
   FAKE_SMTP_USER,
-  FIXTURE_VOC,
   FIXTURE_WIKI,
   PROJECT_ROOT,
   RESULTS_DIR,
@@ -125,7 +124,7 @@ async function typeSecret(full: Page, value: string): Promise<void> {
   await full.getByTestId('sv-secret-input').fill(value);
 }
 
-test('칸 목록 9칸·키보드 · 팀 기본값 점선·칸 머리 · 점검 [고치기] → 칸·앰버 점 · 되돌리기·떠나기 확인', async () => {
+test('칸 목록·키보드 · 팀 기본값 점선·칸 머리 · 점검 [고치기] → 칸·앰버 점 · 되돌리기·떠나기 확인', async () => {
   test.skip(!FEATURES.teamWiki, '팀 위키(팀 기본값)를 끈 판');
   const sidebar = await start({
     teamSettings: { version: 1, mailIn: { host: '127.0.0.1', port: 1100, ssl: false }, mailOut: { host: '127.0.0.1', port: 2525, security: 'starttls' }, ai: { llmUrl: 'http://127.0.0.1:9/v1', model: 'team-model' } },
@@ -142,15 +141,15 @@ test('칸 목록 9칸·키보드 · 팀 기본값 점선·칸 머리 · 점검 [
   await expect(full.getByTestId('settings-ai').getByTestId('sv-team')).toHaveCount(0);
   await expect(full.getByTestId('settings-ai').locator('.is-team')).toHaveCount(0);
 
-  await test.step('칸 목록: 세로 9칸 순서 · 위·아래 키', async () => {
+  await test.step('칸 목록: 세로 순서 · 위·아래 키', async () => {
     const tabs = full.getByTestId('settings-tabs');
     await expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
-    // 달력 칸은 포크 전용(src/shared/fork.ts)
-    await expect(tabs.getByRole('tab')).toHaveText(['점검', '나', '위키', ...(CALENDAR_ENABLED ? ['달력'] : []), '메일 받기', '메일 보내기', 'AI', 'VOC', '알림', '정보']);
+    // 달력·대시보드 칸은 포크 전용(src/shared/fork.ts)
+    await expect(tabs.getByRole('tab')).toHaveText(['점검', '나', '위키', ...(CALENDAR_ENABLED ? ['달력', '대시보드'] : []), '메일 받기', '메일 보내기', 'AI', '알림', '정보']);
     await full.getByTestId('settings-tab-ai').focus();
     await full.keyboard.press('ArrowDown');
-    await expect(full.getByTestId('settings-tab-voc')).toHaveAttribute('aria-selected', 'true');
-    await expect(full.getByTestId('settings-tab-voc')).toBeFocused();
+    await expect(full.getByTestId('settings-tab-notify')).toHaveAttribute('aria-selected', 'true');
+    await expect(full.getByTestId('settings-tab-notify')).toBeFocused();
     await full.keyboard.press('ArrowUp');
     await full.keyboard.press('ArrowUp');
     await expect(full.getByTestId('settings-tab-mailOut')).toHaveAttribute('aria-selected', 'true');
@@ -436,44 +435,6 @@ test('AI: 엔진 local 인데 로컬 LLM 이 없으면 [초안 만들기] 흐림
   await view.getByTestId('mail-settings').locator('summary').click();
   await view.getByTestId('mail-settings-open').click();
   await expect(full.getByTestId('settings-tab-mailOut')).toHaveAttribute('aria-selected', 'true');
-  expect(logs!.rendererErrors).toEqual([]);
-});
-
-test('VOC 칸: 가짜 VOC 서버 — 로그인 상태 · [로그아웃] → 로그인 필요, 세션 파일 없음 · VOC 화면 [설정] → 이 칸', async () => {
-  test.skip(!FEATURES.voc, 'VOC 를 끈 판');
-  const state = tempDir('wiki-radar-e2e-213ui-voc-');
-  fs.cpSync(FIXTURE_VOC, state, { recursive: true });
-  const { startFakeVocServer } = await imp<{ startFakeVocServer(o: unknown): Promise<{ url: string; close(): Promise<void> }> }>('fake-voc-server.mjs');
-  const server = await startFakeVocServer({ state });
-  closers.push(() => server.close());
-  const sidebar = await start({ env: { WIKI_RADAR_VOC_CLI: '', WIKI_RADAR_VOC_URL: server.url } });
-  const login = await sidebar.evaluate(() => window.radar.vocLogin({ loginId: 'hong', password: 'secret', remember: false }));
-  expect(login.ok).toBe(true);
-  await expect.poll(async () => (await sidebar.evaluate(() => window.radar.getVocBoard())).state, { timeout: 20_000 }).toBe('ok');
-
-  const full = await openSettings(sidebar, 'voc');
-  await expect(full.getByTestId('sv-voc-url')).toHaveAttribute('data-source', 'env');
-  await expect(full.getByTestId('sv-voc-url')).toContainText(server.url.replace(/\/$/, ''));
-  await expect(full.getByTestId('sv-voc-login-state')).toContainText('로그인됨');
-  await expect(full.getByTestId('voc-settings')).toBeVisible();
-  // 환경 변수로 정한 서버 주소는 입력을 잠근다(검토 반영)
-  await expect(full.getByTestId('voc-settings-api-url')).toBeDisabled();
-  await expect(full.getByTestId('voc-settings-api-url-env')).toContainText('WIKI_RADAR_VOC_URL');
-  await full.getByTestId('voc-settings').getByTestId('sv-test').click();
-  await expect(full.getByTestId('sv-test-result')).toHaveAttribute('data-ok', 'true', { timeout: 20_000 });
-  await expect(full.getByTestId('sv-test-result')).toContainText('연결됨');
-  await settle(full);
-  await full.screenshot({ path: path.join(RESULTS_DIR, 'stage213-voc.png') });
-
-  await full.getByTestId('sv-voc-logout').click();
-  await expect(full.getByTestId('sv-voc-login-state')).toHaveText('로그인 필요', { timeout: 20_000 });
-  expect(fs.existsSync(path.join(sandbox!.data, 'voc-session.bin'))).toBe(false);
-  await expect(full.getByTestId('sv-voc-login')).toBeVisible();
-
-  // VOC 화면 [설정] → 설정 › VOC
-  await full.getByTestId('nav-voc').click();
-  await full.getByTestId('btn-voc-settings').click();
-  await expect(full.getByTestId('settings-tab-voc')).toHaveAttribute('aria-selected', 'true');
   expect(logs!.rendererErrors).toEqual([]);
 });
 

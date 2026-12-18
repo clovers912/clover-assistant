@@ -1,11 +1,9 @@
 // 풀스크린 「설정 › 점검」 칸(2.7단계 명세 §4 — 2.9단계 §2 에서 「환경 점검」 화면이 설정의 첫 칸이 됨): 위키 폴더 · Claude Code ·
-// 메일 계정 · VOC 로그인 · 팀 위키 동기화(2.8단계)를 줄마다 보이고, 없는 것은 무엇이 꺼지는지와 고치는 방법을 적는다.
+// 메일 계정 · 팀 위키 동기화(2.8단계)를 줄마다 보이고, 없는 것은 무엇이 꺼지는지와 고치는 방법을 적는다.
 // 처음 실행에 main 이 이 칸으로 열고, [확인]을 누르면 다음부터 저절로 뜨지 않는다. 제목·칸 탭은 SettingsView 가 그린다.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { getRadar } from '../../api';
-import { FEATURES } from '../../../shared/edition';
-import type { VocBoard } from '../../../shared/types';
-import { IconAlert, IconCheck, IconCopy, IconFolder, IconLogin, IconRefresh, IconSettings } from '../../components/Icons';
+import { IconAlert, IconCheck, IconCopy, IconFolder, IconRefresh, IconSettings } from '../../components/Icons';
 import { LoadingState } from '../../components/StateMessage';
 import type { SetupHook } from '../../hooks/useSetup';
 import type { TeamSyncHook } from '../../hooks/useTeamSync';
@@ -13,13 +11,10 @@ import { cls } from '../../lib/cls';
 import { SETUP_FIX_TAB, type SettingsTab } from '../../lib/settings';
 import { CLAUDE_INSTALL_COMMAND, setupRows, type SetupRow } from '../../lib/setup';
 import { TeamSyncPanel } from './TeamSyncPanel';
-import { copyText } from './voc/VocBanner';
+import { copyText } from '../../lib/clipboard';
 
 export interface SetupViewProps {
   setup: SetupHook;
-  board: VocBoard | null;
-  /** VOC 화면을 열고 로그인 대화상자를 띄운다 */
-  onVocLogin: () => void;
   /** [확인] 뒤 — 쓸 수 있는 첫 화면으로 */
   onDone: () => void;
   notify: (message: string) => void;
@@ -100,7 +95,7 @@ function SetupItem({
   );
 }
 
-export function SetupView({ setup, board, onVocLogin, onDone, notify, teamSync, onFix, panelId, tabId }: SetupViewProps): ReactElement {
+export function SetupView({ setup, onDone, notify, teamSync, onFix, panelId, tabId }: SetupViewProps): ReactElement {
   const [choosing, setChoosing] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const { status } = setup;
@@ -135,12 +130,11 @@ export function SetupView({ setup, board, onVocLogin, onDone, notify, teamSync, 
     onDone();
   };
 
-  const rows = status ? setupRows(status, board) : [];
+  const rows = status ? setupRows(status) : [];
   const row = (key: SetupRow['key']) => rows.find((r) => r.key === key);
   const wiki = row('wiki');
   const claude = row('claude');
   const mail = row('mail');
-  const voc = row('voc');
   const notifyLine = row('notify');
   const extra = (keys: readonly SetupRow['key'][]) => keys.map((k) => row(k)).filter((r): r is SetupRow => !!r);
 
@@ -148,7 +142,7 @@ export function SetupView({ setup, board, onVocLogin, onDone, notify, teamSync, 
     <section className="sv-panel" role="tabpanel" id={panelId} aria-labelledby={tabId} data-testid="setup-view">
       <p className="qv-lead">
         이 PC에서 쓸 수 있는 기능을 확인합니다. 없는 항목이 있어도 앱은 그대로 쓸 수 있고, 그 항목이 필요한 기능만 꺼집니다.
-        {FEATURES.voc ? ' 개인 위키가 없으면 VOC 보드만 씁니다.' : ' 개인 위키가 없으면 메일만 씁니다.'}
+        {' 개인 위키가 없으면 메일만 씁니다.'}
       </p>
 
       {setup.error && (
@@ -212,18 +206,6 @@ export function SetupView({ setup, board, onVocLogin, onDone, notify, teamSync, 
           {extra(['mailIn', 'ai']).map((r) => (
             <SetupItem key={r.key} row={r} onFix={onFix} />
           ))}
-          {voc && (
-            <SetupItem row={voc} onFix={onFix}>
-              {board?.state === 'login' && (
-                <div className="setup-actions">
-                  <button type="button" className="btn btn--secondary" data-testid="setup-voc-login" onClick={onVocLogin}>
-                    <IconLogin size={16} />
-                    로그인
-                  </button>
-                </div>
-              )}
-            </SetupItem>
-          )}
           {notifyLine && <SetupItem row={notifyLine} onFix={onFix} />}
           <TeamSyncPanel sync={teamSync} onFix={onFix ? () => onFix('wiki') : undefined} />
           {extra(['team', 'secrets']).map((r) => (

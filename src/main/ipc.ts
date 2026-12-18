@@ -1,5 +1,5 @@
 // IPC 핸들러 — renderer 요청의 유일한 입구. 계약: docs/stage1-contract.md §5, docs/stage2-contract.md §1·§2,
-// docs/stage2.5-contract.md(메일 회신), docs/stage2.6-contract.md(VOC 보드). 모든 인자는 타입·길이를 검사하고,
+// docs/stage2.5-contract.md(메일 회신). 모든 인자는 타입·길이를 검사하고,
 // 우리 창이 보낸 요청만 받는다.
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -14,7 +14,6 @@ import type {
   MailMessage,
   MailThreadDetail,
   MailThreadPage,
-  MailVocCreateContext,
   MailboxSummary,
   MailCollectStatus,
   MailHtmlView,
@@ -53,19 +52,6 @@ import type {
   TeamSyncInput,
   TeamSyncStatus,
   TeamTaskBoard,
-  VocActionInput,
-  VocActionResult,
-  VocBoard,
-  VocCreateContext,
-  VocCreateResult,
-  VocDirectory,
-  VocEmailLog,
-  VocFileResult,
-  VocLoginResult,
-  VocSettings,
-  VocTicketDetail,
-  VocWorkLog,
-  VocWorkResult,
   WikiChangesPage,
   WikiDocRef,
   WikiDocsSummary,
@@ -98,15 +84,7 @@ import { readMailMessage, readMailSummary } from './wiki/mail';
 import { MAIL_KEY_RE } from './wiki/checkbox';
 import { buildMailHtml, type FetchImage } from './mail/mailHtml';
 import { TEAM_DOC_PATH_MAX, requireSaveTeamTaskInput } from './wiki/teamWriteback';
-import {
-  PartialWriteError,
-  applyLineField,
-  applyWriteback,
-  hasLineField,
-  lineFieldValue,
-  type WritebackResult,
-} from './wiki/writeback';
-import { VOC_LINE_FIELD_BROKEN } from '../shared/voc';
+import { PartialWriteError, applyWriteback, type WritebackResult } from './wiki/writeback';
 import { CALENDAR_ENABLED, WIKI_MENU_ENABLED, requireReplyDraftEnabled, requireWikiMenuEnabled } from '../shared/fork';
 import type { NewQueueItem, QueueStore } from './queue';
 import { isReflectRunning, runReflect, stopActiveReflect, type ReflectHistory } from './reflect';
@@ -160,13 +138,11 @@ import {
   requireMailPath,
   requireMailThreadId,
   requireMailThreadQuery,
-  requireMailVocCreateInput,
   requireQueueMailInput,
   requireRevealInput,
   requireSendMailReplyInput,
   requireSetMailStateInput,
 } from './mail/mailboxInput';
-import { MEMO_FOLDER } from './wiki/mailIndex';
 import { MAIL_TASK_FILE, appendTaskLine } from './wiki/mailTask';
 import { isValidYmd, ymdToDay } from './wiki/calendar';
 import { isInsideDir } from './wiki/fsutil';
@@ -181,20 +157,6 @@ import {
   requireUndoToken,
   requireWikiDocInput,
 } from './wiki/docInput';
-import {
-  VOC_CHECK_TEXT_MAX,
-  checkVocWebUrl,
-  requireVocActionInput,
-  requireVocCreateInput,
-  requireVocFileInput,
-  requireVocFileOpenInput,
-  requireVocId,
-  requireVocLoginInput,
-  requireVocText,
-  requireVocWorkInput,
-} from './voc/ipcInput';
-import type { VocService } from './voc/service';
-import type { VocSettingsStore } from './voc/settings';
 
 const LOG = '[wiki-radar]';
 
@@ -234,20 +196,15 @@ export interface TeamTasksForSnapshot {
 
 /**
  * 마지막으로 만든 스냅샷을 들고 있다. 날짜가 바뀌었으면 다시 만든다.
- * 내 담당 VOC 할 일(2.6단계 §5)도 들고 있다가 파일 스냅샷을 새로 만들 때마다 합친다. VOC 할 일이 바뀌면
- * 파일을 다시 읽지 않고 마지막 파일 스냅샷에 다시 합친다(setVocTasks).
+ * 팀 위키 내 할 일(2.9단계 §3)도 들고 있다가 파일 스냅샷을 새로 만들 때마다 합친다. 팀 할 일이 바뀌면
+ * 파일을 다시 읽지 않고 마지막 파일 스냅샷에 다시 합친다(setTeamTasks).
  */
 export class SnapshotService {
-  /** 방송하는 스냅샷(VOC 할 일을 합친 것) */
+  /** 방송하는 스냅샷(팀 할 일을 합친 것) */
   private cache: Snapshot | null = null;
   private cacheDay: string | null = null;
-  /** 파일에서 만든 마지막 스냅샷(VOC 할 일을 합치기 전) */
+  /** 파일에서 만든 마지막 스냅샷(팀 할 일을 합치기 전) */
   private base: Snapshot | null = null;
-  private vocTasks: Task[] = [];
-  /** VOC 를 새로 받지 못할 때 경고 한 줄("VOC 할 일은 10:32 기준") */
-  private vocNote: string | undefined;
-  /** 마지막으로 받은 VOC 할 일·경고의 모양 — 같은 것이 다시 오면 다시 방송하지 않는다 */
-  private vocKey = JSON.stringify([[], null]);
   /** 팀 위키 내 것(2.9단계 §3)과 그 경고 */
   private team: TeamTasksForSnapshot = { tasks: [], warnings: [], partial: false };
   private teamKey = JSON.stringify({ tasks: [], warnings: [], partial: false });
@@ -255,7 +212,7 @@ export class SnapshotService {
   constructor(private readonly opts: SnapshotServiceOptions) {}
 
   /**
-   * 팀 위키 할 일(내 것만)을 바꾼다(팀 할 일을 다시 읽을 때마다 index.ts 가 부른다). setVocTasks 와 같은 방식 —
+   * 팀 위키 할 일(내 것만)을 바꾼다(팀 할 일을 다시 읽을 때마다 index.ts 가 부른다).
    * 같은 것이 다시 오면 null, 바뀌었으면 합친 새 스냅샷(방송할 것). 아직 스냅샷이 없으면(개인 위키 없음 + 팀 켬) 지금 만든다.
    */
   setTeamTasks(input: TeamTasksForSnapshot): Snapshot | null {
@@ -272,45 +229,26 @@ export class SnapshotService {
     // 개인 위키 없이 팀 것만으로 만든 스냅샷인데 팀 동기화가 꺼졌다 — 빈 목록을 합쳐 보내지 않고 다시 만든다(실패하면 버림 → onCleared)
     if (this.base.personalMissing && !this.opts.teamEnabled?.()) return this.refresh();
     if (this.cacheDay !== this.opts.getToday()) return this.refresh();
-    this.cache = this.withVoc(this.base);
+    this.cache = this.withTeam(this.base);
     return this.cache;
   }
 
   /**
-   * VOC 할 일을 바꾼다(보드가 바뀔 때마다 index.ts 가 부른다). 바뀐 것이 있으면 합친 새 스냅샷(방송할 것),
-   * 바뀐 것이 없거나 아직 파일 스냅샷이 없으면 null(다음에 만들 때 합쳐진다).
-   * 날짜가 지난 캐시면 파일부터 다시 만든다(current() 와 같다).
-   */
-  setVocTasks(tasks: readonly Task[], note?: string): Snapshot | null {
-    const list = Array.isArray(tasks) ? [...tasks] : [];
-    const key = JSON.stringify([list, note ?? null]);
-    if (key === this.vocKey) return null;
-    this.vocKey = key;
-    this.vocTasks = list;
-    this.vocNote = note || undefined;
-    if (!this.base) return null;
-    if (this.cacheDay !== this.opts.getToday()) return this.refresh();
-    this.cache = this.withVoc(this.base);
-    return this.cache;
-  }
-
-  /**
-   * 파일 스냅샷에 VOC 할 일·팀 위키 내 것과 그 경고를 합친다(2.6단계 §5 · 2.9단계 §3). 팀 경고는 앞에 "팀 위키: ",
+   * 파일 스냅샷에 팀 위키 내 것과 그 경고를 합친다(2.9단계 §3). 팀 경고는 앞에 "팀 위키: ",
    * 팀 사본을 못 읽은 파일이 있으면 partial. 합치지 못하면(날짜 오류 등) 로그를 남기고 파일 스냅샷 그대로
    */
-  private withVoc(base: Snapshot): Snapshot {
+  private withTeam(base: Snapshot): Snapshot {
     const team = this.team;
-    if (this.vocTasks.length === 0 && !this.vocNote && team.tasks.length === 0 && team.warnings.length === 0 && !team.partial) {
+    if (team.tasks.length === 0 && team.warnings.length === 0 && !team.partial) {
       return base;
     }
     try {
-      const merged = mergeExtraTasks(base, { voc: this.vocTasks, team: team.tasks }, { today: base.week.today, holidays: this.opts.holidays });
-      if (this.vocNote) merged.warnings.push(this.vocNote);
+      const merged = mergeExtraTasks(base, { team: team.tasks }, { today: base.week.today, holidays: this.opts.holidays });
       for (const w of team.warnings) merged.warnings.push(`팀 위키: ${w}`);
       if (team.partial) merged.partial = true;
       return merged;
     } catch (err) {
-      console.error(`${LOG} VOC·팀 할 일을 목록에 합치지 못함:`, describeError(err));
+      console.error(`${LOG} 팀 할 일을 목록에 합치지 못함:`, describeError(err));
       return base;
     }
   }
@@ -347,7 +285,7 @@ export class SnapshotService {
     const { wikiRoot, holidays } = this.opts;
     let base: Snapshot;
     if (!fs.existsSync(wikiRoot)) {
-      // 개인 위키가 없는 팀원: 팀 동기화가 켜져 있으면 빈 개인 스냅샷에 팀 것(과 내 VOC)만 합친다(2.9단계 §3)
+      // 개인 위키가 없는 팀원: 팀 동기화가 켜져 있으면 빈 개인 스냅샷에 팀 것만 합친다(2.9단계 §3)
       if (!this.opts.teamEnabled?.()) {
         const message = `위키 폴더를 찾을 수 없습니다: ${wikiRoot} — 설정 › 점검에서 위키 폴더를 고르세요`;
         if (this.base?.personalMissing) {
@@ -372,7 +310,7 @@ export class SnapshotService {
       }
     }
     this.base = base;
-    const snapshot = this.withVoc(base);
+    const snapshot = this.withTeam(base);
     this.cache = snapshot;
     this.cacheDay = today;
     try {
@@ -425,11 +363,6 @@ export function broadcastQueue(queue: QueueItem[]): void {
 /** claude 실행의 진행 상황을 알린다. */
 export function broadcastReflect(run: ReflectRun): void {
   broadcast(IPC.reflect, run, '반영 진행 상황');
-}
-
-/** VOC 보드가 바뀌었음을 알린다(폴링·새로고침·쓰기 뒤 — 2.6단계 §2-3). */
-export function broadcastVocBoard(board: VocBoard): void {
-  broadcast(IPC.vocBoard, board, 'VOC 보드');
 }
 
 /** 팀 위키 할 일을 다시 읽었음을 알린다(2.9단계 §3). */
@@ -926,11 +859,6 @@ export interface IpcDeps {
   getClaudePath: () => ClaudeLocation;
   /** SMTP 계정·시험 가드를 읽을 환경 변수. 없으면 process.env */
   env?: NodeJS.ProcessEnv;
-  // ---- 2.6단계
-  /** VOC 보드·쓰기(voc-cli). 보드가 바뀌면 index.ts 가 방송하고 스냅샷의 VOC 할 일을 바꾼다 */
-  voc: VocService;
-  /** VOC 설정(voc-settings.json). 처음 쓸 때 연다 */
-  vocSettings: () => VocSettingsStore;
   // ---- 2.7단계
   /** 처음 실행 점검(위키 폴더·claude·메일 계정). 없으면 그 채널은 등록하지 않는다(시험용) */
   setup?: SetupControl;
@@ -944,11 +872,6 @@ export interface IpcDeps {
   teamTasks?: TeamTasksControl;
   /** 알림 N1(설정 › 알림·알림함). 없으면 그 채널은 등록하지 않는다(시험용) */
   notify?: NotifyControl;
-  /**
-   * VOC 처리를 실행하기 직전(검사한 입력) — 알림이 내가 나에게 배정한 티켓을 새 배정에서 뺀다(2.9단계 §6-1).
-   * 처리 뒤 보드가 먼저 방송될 수 있어 실행 전에 부른다
-   */
-  beforeVocAction?: (input: VocActionInput) => void;
   // ---- 2.10단계
   /** 메일함(raw/mail 색인·상태). 없으면 그 채널은 등록하지 않는다(시험용) */
   mailbox?: MailboxService;
@@ -1003,7 +926,6 @@ export interface SettingsControl {
   importDotEnv(): SettingsSectionView;
   teamDefaults(refresh: boolean): Promise<TeamDefaultsView>;
   pickFolder(sender: WebContents, purpose: 'personalWiki' | 'teamLocal'): Promise<string | null>;
-  vocLogout(): Promise<void>;
   appInfo(): AppInfo;
   checkForUpdate(): Promise<UpdateCheckResult>;
   openFolder(which: 'data' | 'logs'): Promise<void>;
@@ -1024,16 +946,8 @@ function requireTestableSection(v: unknown): TestableSection {
   throw new Error('잘못된 요청입니다: 연결 시험 칸');
 }
 
-/** 연결 시험 초안: VOC 칸은 apiUrl 하나, 나머지는 저장과 같은 검사 */
+/** 연결 시험 초안: 저장과 같은 검사 */
 export function requireTestDraft(section: TestableSection, raw: unknown): SettingsPatch {
-  if (section === 'voc') {
-    if (raw === undefined || raw === null) return {};
-    if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('잘못된 요청입니다: 시험 값');
-    const r = raw as Record<string, unknown>;
-    for (const k of Object.keys(r)) if (k !== 'apiUrl') throw new Error(`잘못된 요청입니다: ${k.slice(0, 30)}`);
-    if (r.apiUrl !== undefined && r.apiUrl !== null && (typeof r.apiUrl !== 'string' || r.apiUrl.length > 200)) throw new Error('잘못된 요청입니다: apiUrl');
-    return typeof r.apiUrl === 'string' ? { apiUrl: r.apiUrl } : {};
-  }
   return requireSettingsPatch(section, raw ?? {});
 }
 
@@ -1103,7 +1017,7 @@ export interface TeamTasksControl {
   open(relPath: string): Promise<void>;
 }
 
-/** 설정 › 나(index.ts 가 만든다 — 앱 설정과 VOC 보드의 내 이름을 묶는다). 명세 2.9단계 §4-4 */
+/** 설정 › 나(index.ts 가 만든다 — 앱 설정의 내 이름). 명세 2.9단계 §4-4 */
 export interface MeControl {
   get(): MeInfo;
   /** 검사한 입력(checkMeSettings 를 거친 것) */
@@ -1148,15 +1062,6 @@ type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
 /** 되돌리기용으로 기억해 두는 저장 항목 수 */
 const SAVED_TASKS_LIMIT = 200;
-
-/** VOC 할 일에 처리 결과 저장이 오면(2.6단계 §5) */
-export const VOC_TASK_SAVE_REFUSED = 'VOC 할 일은 VOC 처리로 저장합니다';
-
-/** VOC 화면을 열 때 이보다 오래된 보드면 새로 받는다(2.6단계 §2-3 — 2분) */
-const VOC_VIEW_MAX_AGE_MS = 120_000;
-
-/** 설정 화면을 열 때 사람·코드 목록을 새로 받되, 이 간격 안에 또 오면 하루 캐시를 쓴다(voc-cli 4번 실행) */
-const VOC_DIRECTORY_FORCE_MIN_MS = 60_000;
 
 /** 같은 채널·같은 문장의 실패는 한 번만 로그한다(창 2개가 같은 요청을 되풀이해도 로그가 넘치지 않게). */
 const loggedFailures = new Set<string>();
@@ -1205,7 +1110,7 @@ export function registerIpc(deps: IpcDeps): IpcHandle {
   const mailBaseOf = (rel: string): string => deps.mailBaseOf?.(rel) ?? wikiRoot;
   /** 할 일 줄의 [mail::] 값 → 메일 경로. 2.15 메일 ID(`m:…`)는 메일함 색인으로 푼다(모르면 null). 옛 꼴은 그대로 */
   const mailPathOf = (ref: string): string | null => (MAIL_KEY_RE.test(ref) ? deps.mailbox?.entryOfKey(ref)?.path ?? null : ref);
-  /** mail 이 메일 ID 인 할 일은 경로로 푼 사본(회신·VOC·발송 흐름은 경로를 쓴다) */
+  /** mail 이 메일 ID 인 할 일은 경로로 푼 사본(회신·발송 흐름은 경로를 쓴다) */
   const withMailPath = (t: Task | undefined): Task | undefined => {
     if (!t?.mail || !MAIL_KEY_RE.test(t.mail)) return t;
     const p = mailPathOf(t.mail);
@@ -1366,7 +1271,6 @@ export function registerIpc(deps: IpcDeps): IpcHandle {
       if (purpose !== 'personalWiki' && purpose !== 'teamLocal') throw new Error('잘못된 요청입니다: purpose');
       return settingsCtl.pickFolder(event.sender, purpose);
     });
-    handle(IPC.vocLogout, (): Promise<void> => settingsCtl.vocLogout());
     handle(IPC.getAppInfo, (): AppInfo => settingsCtl.appInfo());
     let lastUpdateCheck = 0;
     handle(IPC.checkForUpdate, (): Promise<UpdateCheckResult> => {
@@ -1496,8 +1400,6 @@ export function registerIpc(deps: IpcDeps): IpcHandle {
     if (!task) {
       throw new Error('저장할 할 일을 목록에서 찾지 못했습니다(그사이 위키가 바뀌었을 수 있습니다). 목록을 확인한 뒤 다시 저장하세요');
     }
-    // VOC 할 일은 위키에 줄이 없다 — 처리는 VOC 쪽(답변·상태)으로 하고, 반영 대기열에도 넣지 않는다(2.6단계 §5)
-    if (task.source === 'voc') throw new Error(VOC_TASK_SAVE_REFUSED);
     // 팀 위키 할 일은 개인 쓰기 규칙(로그 절·메모·반영 대기)과 섞지 않는다(2.9단계 §5)
     if (task.source === 'team') throw new Error(TEAM_TASK_SAVE_REFUSED);
 
@@ -1839,179 +1741,6 @@ export function registerIpc(deps: IpcDeps): IpcHandle {
   // 검사(길이·제어 문자)는 저장소의 validateMailSettings 가 한다
   handle(IPC.saveMailSettings, (_event, raw): MailSettings => deps.mailSettings().save(raw));
 
-  // ---- 2.6단계: VOC 보드(docs/stage2.6-contract.md) — 쓰기는 확인 대화상자 뒤에만 온다 --------------------
-  // voc-cli 는 VocService 가 직렬 큐로 한 번에 하나만 돌린다. 여기서는 인자 모양만 검사한다(동작별 뜻·CP949 는 VocService).
-
-  const voc = deps.voc;
-
-  /** 기다리지 않는 새로 받기. 실패는 보드 상태로 방송되므로 여기서는 로그만 */
-  const refreshVocInBackground = (why: string): void => {
-    voc.refresh().catch((err: unknown) => console.warn(`${LOG} VOC 새로 받기 실패(${why}):`, describeError(err)));
-  };
-
-  // VOC 화면이 열 때 부른다. 보이는 창에서 온 요청이고 2분 넘게 지났으면 뒤에서 새로 받는다(사이드바의 합계 읽기·
-  // 숨은 풀스크린 창이 뜰 때 읽기로는 받지 않는다 — 첫 받기는 앱 시작 5초 뒤)
-  handle(IPC.getVocBoard, (event): VocBoard => {
-    if (windows.modeOf(event.sender) === 'full' && windows.isShown(event.sender)) {
-      voc.refreshIfOlder(VOC_VIEW_MAX_AGE_MS);
-    }
-    return voc.board();
-  });
-
-  handle(IPC.refreshVoc, (): Promise<VocBoard> => voc.refresh());
-
-  handle(IPC.getVocTicket, (_event, rawId): Promise<VocTicketDetail> => voc.ticketDetail(requireVocId(rawId, 'ticketId')));
-
-  let directoryForcedAt = 0;
-  handle(IPC.getVocDirectory, (): Promise<VocDirectory> => {
-    const now = Date.now();
-    const force = now - directoryForcedAt >= VOC_DIRECTORY_FORCE_MIN_MS;
-    if (force) directoryForcedAt = now;
-    return voc.directory(force);
-  });
-
-  handle(IPC.getVocSettings, (): VocSettings => deps.vocSettings().get());
-
-  // 검사(팀원 수·주기·jar 경로)는 저장소의 validateVocSettings 가 한다. 팀·시스템이 바뀌었을 수 있으니 보드를 새로 받는다.
-  // 기억한 로그인 아이디(loginId)는 로그인 대화상자만 바꾼다 — 설정 대화상자가 보낸 값은 버리고 지금 값을 지킨다(saveFromDialog)
-  handle(IPC.saveVocSettings, (_event, raw): VocSettings => {
-    const saved = deps.vocSettings().saveFromDialog(raw);
-    refreshVocInBackground('설정 저장');
-    return saved;
-  });
-
-  // 앱 안 로그인(명세 §13): 비밀번호는 VocService 가 voc-cli 표준입력으로만 넘긴다. 로그에는 아이디까지만 남긴다
-  // (검사 오류 문장에도 입력 값을 넣지 않는다 — requireVocLoginInput)
-  handle(IPC.vocLogin, async (_event, raw): Promise<VocLoginResult> => {
-    const input = requireVocLoginInput(raw);
-    const result = await voc.login(input);
-    console.log(`${LOG} VOC 로그인: ${input.loginId} · ${result.ok ? '성공' : `실패 — ${result.message}`}`);
-    return result;
-  });
-
-  handle(IPC.vocAction, async (_event, raw): Promise<VocActionResult> => {
-    const input = requireVocActionInput(raw);
-    try {
-      deps.beforeVocAction?.(input);
-    } catch (err) {
-      console.warn(`${LOG} VOC 처리 전 알림 기록 실패:`, describeError(err));
-    }
-    const result = await voc.action(input);
-    console.log(`${LOG} VOC 처리: ${input.kind} · 티켓 ${input.ticketId} · ${result.ok ? '성공' : `실패 — ${result.message}`}`);
-    return result;
-  });
-
-  handle(IPC.checkVocText, (_event, raw): string[] => voc.checkText(requireVocText(raw, '글', VOC_CHECK_TEXT_MAX, true)));
-
-  handle(IPC.getVocCreateContext, async (_event, rawId): Promise<VocCreateContext | null> => {
-    const taskId = requireString(rawId, 'taskId', MAX_TASK_ID_LENGTH);
-    const task = findTask(taskId);
-    if (!task?.mail || task.source === 'voc') return null;
-    let source: ReplySource | null;
-    try {
-      source = readSource(task.mail);
-    } catch (err) {
-      // 원본이 없어도 작성 칸은 연다(제목은 할 일 제목, 내용은 빈 칸 — VocService)
-      console.warn(`${LOG} VOC 등록용 원본 메일을 읽지 못함: ${task.mail} · ${describeError(err)}`);
-      source = null;
-    }
-    const existing = task.rawLine !== undefined ? lineFieldValue(task.rawLine, 'voc') : undefined;
-    return voc.createContext(task, source, existing);
-  });
-
-  // 저장과 같은 직렬 큐 안에서: 티켓 만들기 → 할 일 줄에 [voc:: 번호] → 목록 새로 만들기(명세 §6)
-  handle(IPC.createVocTicket, (_event, raw): Promise<VocCreateResult> => {
-    const input = requireVocCreateInput(raw);
-    return serialSave(async () => {
-      const task = findTask(input.taskId);
-      if (!task) throw new Error('등록할 할 일을 목록에서 찾지 못했습니다(그사이 위키가 바뀌었을 수 있습니다). 목록을 확인하세요');
-      if (!task.mail || task.source === 'voc') throw new Error('메일에서 온 할 일만 VOC 로 등록할 수 있습니다');
-      // 이미 등록한 줄에 두 번째 티켓을 만들지 않는다(줄 붙이기는 같은 키를 거부하지만 그때는 티켓이 이미 만들어진 뒤다).
-      // 줄 붙이기와 같은 판정(hasLineField — 값이 빈 [voc::]·닫히지 않은 [voc:: 도 있는 것)으로 VocService 를 부르기 전에 막는다
-      if (task.rawLine !== undefined && hasLineField(task.rawLine, 'voc')) {
-        const existing = lineFieldValue(task.rawLine, 'voc');
-        throw new Error(existing ? `이미 VOC 로 등록한 할 일입니다(${existing})` : VOC_LINE_FIELD_BROKEN);
-      }
-
-      const lineWarnings: string[] = [];
-      const applyLine = (number: string): { ok: true } | { ok: false; error: string } => {
-        try {
-          refuseIfWikiNone();
-          const r = applyLineField({ wikiRoot, today: deps.getToday(), task, key: 'voc', value: number });
-          lineWarnings.push(...r.warnings);
-          console.log(
-            `${LOG} 할 일 줄에 VOC 번호를 붙임: ${task.id} · ${number} · 쓴 파일 ${r.files.length}개` +
-              (r.backupDir ? ` · 백업 ${r.backupDir}` : ''),
-          );
-          return { ok: true };
-        } catch (err) {
-          return { ok: false, error: describeError(err) };
-        }
-      };
-
-      const result = await voc.create(input, task, applyLine);
-      const warnings = [...result.warnings, ...lineWarnings];
-      // 메일함에도 남긴다(2.10단계 §7-2 — 「VOC-… 로 등록함」 배지·같은 스레드 표시)
-      const mailEntry = deps.mailbox && result.number ? deps.mailbox.entryOfPath(task.mail) : undefined;
-      if (mailEntry && deps.mailbox) {
-        try {
-          deps.mailbox.markVoc(mailEntry.key, { number: result.number, ticketId: result.ticketId });
-        } catch (err) {
-          warnings.push(`메일함 상태에 VOC 번호를 적지 못했습니다: ${describeError(err)}`);
-        }
-      }
-      if (result.lineUpdated && !deps.refreshSnapshot()) {
-        warnings.push('줄에는 붙였지만 목록을 새로 만들지 못했습니다 — 잠시 뒤 다시 읽습니다');
-      }
-      console.log(
-        `${LOG} VOC 등록: ${task.id} → ${result.number} (티켓 ${result.ticketId})` +
-          (result.lineError ? ` · 줄 붙이기 실패 — ${result.lineError}` : ''),
-      );
-      return { ...result, warnings };
-    });
-  });
-
-  // ---- V4(명세 §14): 첨부·작업시간·해결·완료·재오픈·고객 메일 ----
-
-  handle(IPC.getVocWorkLogs, (_event, rawId): Promise<VocWorkLog[]> => voc.workLogs(requireVocId(rawId, 'ticketId')));
-
-  handle(IPC.getVocEmailLogs, (_event, rawId): Promise<VocEmailLog[]> => voc.emailLogs(requireVocId(rawId, 'ticketId')));
-
-  // 작업시간 넣기는 확인 대화상자 없이(결과 알림 + 기록), 나머지는 확인 대화상자 뒤에만 온다. 메일 주소는 로그에 수만 남긴다
-  handle(IPC.vocWork, async (_event, raw): Promise<VocWorkResult> => {
-    const input = requireVocWorkInput(raw);
-    const result = await voc.work(input);
-    console.log(`${LOG} VOC 처리: ${input.kind} · 티켓 ${input.ticketId} · ${result.ok ? '성공' : `실패 — ${result.message}`}`);
-    return result;
-  });
-
-  handle(IPC.vocFile, (_event, raw): Promise<VocFileResult> => voc.file(requireVocFileInput(raw)));
-
-  // 경로는 renderer 에서 받지 않는다 — main 이 내려받아 확인한 파일만. 열기(기본 프로그램)는 허용 확장자만, 그 밖은 폴더에서 보기
-  handle(IPC.openVocFile, async (_event, raw): Promise<void> => {
-    const input = requireVocFileOpenInput(raw);
-    const abs = voc.fileTarget(input);
-    if (input.how === 'reveal') {
-      shell.showItemInFolder(abs);
-      return;
-    }
-    const error = await shell.openPath(abs);
-    if (error) throw new Error(`첨부를 열지 못했습니다: ${error}`);
-  });
-
-  handle(IPC.openVocWeb, async (_event, rawId): Promise<void> => {
-    const ticketId = requireVocId(rawId, 'ticketId');
-    const raw = voc.webUrl(ticketId);
-    if (!raw) throw new Error('VOC 웹 주소를 알 수 없습니다(voc-cli whoami 의 백엔드 줄을 읽지 못함)');
-    const url = checkVocWebUrl(raw, ticketId, voc.board().webBase);
-    if (!url) throw new Error('VOC 웹 주소가 올바르지 않아 열지 않았습니다');
-    try {
-      await shell.openExternal(url);
-    } catch (err) {
-      throw new Error(`VOC 웹을 열지 못했습니다: ${describeError(err)}`);
-    }
-  });
-
   // ---- 2.10단계: 메일함(docs/stage2.10-contract.md §11) — raw/ 는 읽기만, 상태는 앱 데이터에만 ----------------------------
   const { mailbox } = deps;
   if (mailbox) {
@@ -2207,82 +1936,6 @@ export function registerIpc(deps: IpcDeps): IpcHandle {
         for (const w of output.warnings) console.warn(`${LOG} ${w}`);
         mailbox.relink();
         return output;
-      });
-    });
-
-    /** 이 메일 경로를 task.mail 로 가진 열린 할 일(VOC·팀 할 일 제외) */
-    const tasksForMail = (rel: string): Task[] => {
-      let tasks: Task[];
-      try {
-        tasks = snapshots.current().tasks;
-      } catch {
-        return [];
-      }
-      const key = mailbox.entryOfPath(rel)?.key;
-      return tasks.filter((t) => (t.mail === rel || (key !== undefined && t.mail === key)) && t.source !== 'voc' && t.source !== 'team');
-    };
-
-    /** 메일함 이름 → 고객사 기본값의 이름(`_`로 시작하는 메일함·내 메모는 비움 — §7-2) */
-    const companyOfFolder = (folder: string | undefined): string | undefined =>
-      folder && !folder.startsWith('_') && folder !== MEMO_FOLDER ? folder : undefined;
-
-    handle(IPC.getMailVocCreateContext, async (_event, raw): Promise<MailVocCreateContext | null> => {
-      const rel = requireMailPath(raw);
-      let source: ReplySource | null;
-      try {
-        source = readSource(rel);
-      } catch (err) {
-        console.warn(`${LOG} VOC 등록용 원본 메일을 읽지 못함: ${rel} · ${describeError(err)}`);
-        source = null;
-      }
-      if (!source) return null;
-      const entry = mailbox.entryOfPath(rel);
-      const threadVoc: string[] = [];
-      if (entry) {
-        for (const e of mailbox.threadMailsOf(entry.key)) {
-          const n = e.key !== entry.key ? mailbox.markOf(e.key)?.voc?.number : undefined;
-          if (n && !threadVoc.includes(n)) threadVoc.push(n);
-        }
-      }
-      const linked = tasksForMail(rel);
-      let out: MailVocCreateContext;
-      if (linked.length === 1) {
-        // 연결된 할 일 하나 — 기존 V3b(할 일 줄에 [voc:: 번호]). 화면은 createVocTicket 으로 보낸다
-        const task = linked[0];
-        const existing = task.rawLine !== undefined ? lineFieldValue(task.rawLine, 'voc') : undefined;
-        const { taskId, ...ctx } = await voc.createContext(task, source, existing);
-        out = { ...ctx, mail: rel, taskId };
-      } else {
-        const existing = entry ? mailbox.markOf(entry.key)?.voc?.number : undefined;
-        const ctx = await voc.createContextForMail(source, companyOfFolder(entry?.folder ?? source.rel.split('/')[2]), existing);
-        out = { ...ctx, mail: rel };
-      }
-      if (threadVoc.length > 0) out.threadVoc = threadVoc;
-      return out;
-    });
-
-    // 저장과 같은 직렬 큐 안에서: 티켓 만들기 → 메일 상태(mark.voc). 위키에는 쓰지 않는다
-    handle(IPC.createMailVocTicket, (_event, raw): Promise<VocCreateResult> => {
-      const input = requireMailVocCreateInput(raw);
-      return serialSave(async () => {
-        const entry = mailbox.entryOfPath(input.path);
-        if (!entry) throw new Error('메일함 색인에 없는 메일입니다 — 잠시 뒤 다시 하세요');
-        const existing = mailbox.markOf(entry.key)?.voc?.number;
-        if (existing) throw new Error(`이미 VOC 로 등록한 메일입니다(${existing})`);
-        const linked = tasksForMail(input.path);
-        if (linked.length === 1) {
-          throw new Error('이 메일은 할 일 하나와 연결돼 있어 할 일 쪽 등록(할 일 줄에 [voc:: 번호])으로 합니다 — 화면을 다시 여세요');
-        }
-        const result = await voc.createForMail(input, (made) => {
-          try {
-            mailbox.markVoc(entry.key, made);
-            return { ok: true };
-          } catch (err) {
-            return { ok: false, error: describeError(err) };
-          }
-        });
-        console.log(`${LOG} 메일 → VOC 등록: ${input.path} → ${result.number} (티켓 ${result.ticketId})`);
-        return result;
       });
     });
 

@@ -49,13 +49,13 @@ function run(opts: { tasks?: Task[]; marks?: Record<string, MailMark>; sent?: Se
 }
 
 describe('computeMailLinks', () => {
-  it('task.mail 경로로 연결 · 줄의 [voc::]', () => {
+  it('task.mail 경로로 연결 · 줄의 모르는 필드([voc::] 등)는 연결에 쓰지 않는다', () => {
     const t = task({ mail: B.path, rawLine: '- [ ] 회신 #내할일 [voc:: VOC-2026-0001]' });
     const r = run({ tasks: [t] });
     expect(r.byMail.get(B.key)?.tasks.map((x) => x.id)).toEqual(['c:t1']);
     expect(r.byMail.get(A.key)?.tasks).toEqual([]);
     const th = threadOf(B.key);
-    expect(r.rowLinks.get(th.id)).toMatchObject({ tasks: 1, voc: 'VOC-2026-0001' });
+    expect(r.rowLinks.get(th.id)).toEqual({ tasks: 1 });
     expect(r.threadLinks.get(th.id)?.tasks).toEqual([{ taskId: 'c:t1', title: '회신', status: 'open', mail: B.path }]);
   });
 
@@ -72,11 +72,10 @@ describe('computeMailLinks', () => {
     for (const e of ENTRIES) expect(r.byMail.get(e.key)?.tasks).toHaveLength(0);
   });
 
-  it('mark.voc·mark.task', () => {
-    const r = run({ marks: { [OTHER.key]: { voc: { number: 'VOC-2026-0200', ticketId: 200, at: 'x' }, task: { file: '_private/mgmt/내 할 일.md', at: 'x' } } } });
-    expect(r.byMail.get(OTHER.key)?.voc).toEqual(['VOC-2026-0200']);
+  it('mark.task', () => {
+    const r = run({ marks: { [OTHER.key]: { task: { file: '_private/mgmt/내 할 일.md', at: 'x' } } } });
     expect(r.byMail.get(OTHER.key)?.taskFile).toBe('_private/mgmt/내 할 일.md');
-    expect(r.rowLinks.get(threadOf(OTHER.key).id)).toEqual({ tasks: 1, voc: 'VOC-2026-0200' });
+    expect(r.rowLinks.get(threadOf(OTHER.key).id)).toEqual({ tasks: 1 });
   });
 
   it('발송 기록: 스레드의 메일 경로로 보낸 것 · 최근 받은 메일 뒤면 sent', () => {

@@ -1,10 +1,10 @@
 // 로컬 LLM 메일 분석(docs/stage2.16-contract.md §4) — 읽기 칸의 「분석」 자리.
-// 요약 · 종류 · 회신 필요(추정)·이유 · 기한 단서 · 할 일 후보([할 일로] 칸을 채움) · VOC 후보 · [분석]/[다시 분석].
-// 결과는 추정이다 — 사람이 켜는 [회신 필요] 표시와 섞지 않고, 할 일·VOC 는 만들지 않고 입력 칸만 채운다.
+// 요약 · 종류 · 회신 필요(추정)·이유 · 기한 단서 · 할 일 후보([할 일로] 칸을 채움) · [분석]/[다시 분석].
+// 결과는 추정이다 — 사람이 켜는 [회신 필요] 표시와 섞지 않고, 할 일은 만들지 않고 입력 칸만 채운다.
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { MailAnalysis, MailAnalysisKind, MailAnalysisView } from '../../../../shared/types';
 import { getRadar } from '../../../api';
-import { IconChecklist, IconRefresh, IconTicket } from '../../../components/Icons';
+import { IconChecklist, IconRefresh } from '../../../components/Icons';
 import { errorText } from '../../../lib/snapshot';
 
 export const MAIL_ANALYSIS_KIND_LABEL: Readonly<Record<MailAnalysisKind, string>> = {
@@ -26,11 +26,9 @@ export interface MailAnalysisPanelProps {
   mailKey: string;
   /** 할 일 후보로 [할 일로] 칸 열기 */
   onTask?: (task: NonNullable<MailAnalysis['task']>) => void;
-  /** VOC 후보 → [VOC로 등록] */
-  onVoc?: () => void;
 }
 
-export function MailAnalysisPanel({ mailKey, onTask, onVoc }: MailAnalysisPanelProps): ReactElement | null {
+export function MailAnalysisPanel({ mailKey, onTask }: MailAnalysisPanelProps): ReactElement | null {
   const api = getRadar();
   const supported = !!api && typeof api.getMailAnalysis === 'function';
   const [view, setView] = useState<MailAnalysisView | null>(null);
@@ -98,17 +96,6 @@ export function MailAnalysisPanel({ mailKey, onTask, onVoc }: MailAnalysisPanelP
                   <button type="button" className="link-btn" data-testid="mail-analysis-task-use" onClick={() => onTask(a.task as NonNullable<MailAnalysis['task']>)}>
                     <IconChecklist size={14} />
                     할 일로
-                  </button>
-                )}
-              </li>
-            )}
-            {a.voc && (
-              <li data-testid="mail-analysis-voc">
-                VOC 후보: {a.voc.reason}
-                {onVoc && (
-                  <button type="button" className="link-btn" data-testid="mail-analysis-voc-use" onClick={onVoc}>
-                    <IconTicket size={14} />
-                    VOC로 등록
                   </button>
                 )}
               </li>

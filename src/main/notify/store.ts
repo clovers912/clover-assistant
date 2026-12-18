@@ -1,4 +1,4 @@
-// notifications.json(2.9단계 명세 §7-1): 알림함 항목·중복 제거 가족·아침 요약 날짜·Windows 알림 기록·묶음 보류·VOC 배정 기준.
+// notifications.json(2.9단계 명세 §7-1): 알림함 항목·중복 제거 가족·아침 요약 날짜·Windows 알림 기록·묶음 보류.
 // 원자적 쓰기(queue.ts writeJsonAtomic). 깨진 파일은 `.broken-<시각>` 으로 옮기고 빈 상태로 시작한다. 시험 모드의 Windows 알림 기록(notify-log.jsonl)도 여기.
 // 2.12단계 §7-1: version 2 — 항목의 미룸(snoozeUntil·snooze·remindedAt), 보류 묶음의 held·morningItemId, Windows 알림 실패 기록(toastFailures).
 // v1 파일은 그대로 읽고(새 칸 없음 = 미룬 것·보류 없음), 언제나 v2 로 쓴다. 옛 앱이 v2 를 읽으면 새 칸을 버릴 뿐 깨지지 않는다.
@@ -10,7 +10,6 @@ import type { NotifyGrade, NotifyItem, NotifyKind, QuietReason, SnoozeKind } fro
 import { compactStamp, writeJsonAtomic } from '../queue';
 import { errCode, readTextFile } from '../wiki/fsutil';
 import type { FamilyRecord } from './rules';
-import type { VocMineBaseline } from './signals';
 
 export const NOTIFY_FILE = 'notifications.json';
 export const NOTIFY_LOG_FILE = 'notify-log.jsonl';
@@ -51,7 +50,6 @@ export interface NotifyState {
   lastToastAt: string | null;
   /** 5분 묶음·보류로 모아 둔 것 */
   pending: PendingBundle | null;
-  vocMine: VocMineBaseline | null;
   /** Windows 가 알림을 표시하지 못한 시각(ISO) — 최근 2일(2.12단계 §1-4·§6-2) */
   toastFailures: string[];
 }
@@ -65,7 +63,6 @@ export function emptyNotifyState(): NotifyState {
     toasts: [],
     lastToastAt: null,
     pending: null,
-    vocMine: null,
     toastFailures: [],
   };
 }
@@ -73,7 +70,7 @@ export function emptyNotifyState(): NotifyState {
 const SNOOZE_KINDS: ReadonlySet<string> = new Set<SnoozeKind>(['1h', 'morning']);
 const QUIET_REASONS: ReadonlySet<string> = new Set<QuietReason>(['away', 'fullscreen', 'presentation', 'windowsQuiet', 'userQuiet']);
 
-const KINDS: ReadonlySet<string> = new Set<NotifyKind>(['due', 'vocSla', 'vocAssign', 'morning']);
+const KINDS: ReadonlySet<string> = new Set<NotifyKind>(['due', 'morning']);
 const GRADES: ReadonlySet<string> = new Set<NotifyGrade>(['urgent', 'today']);
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -144,10 +141,6 @@ export function normalizeNotifyState(raw: unknown): NotifyState {
     }
   }
   if (Array.isArray(raw.toastFailures)) out.toastFailures = raw.toastFailures.filter(isIso);
-  const vm = raw.vocMine;
-  if (isObject(vm) && typeof vm.meId === 'number' && Array.isArray(vm.ids) && isIso(vm.at)) {
-    out.vocMine = { meId: vm.meId, ids: vm.ids.filter((n): n is number => typeof n === 'number'), at: vm.at };
-  }
   return out;
 }
 
@@ -229,7 +222,7 @@ export class NotifyStore {
   /**
    * 읽는다. 없으면 빈 상태, 깨졌으면 옮기고 빈 상태.
    * 읽지 못하면(잠김 EBUSY·EPERM 등 — readTextFile 이 잠깐씩 다시 읽어 본 뒤에도) **던진다**: 빈 상태로 시작해 다음 저장이
-   * 원래 파일(가족·아침 요약 날짜·VOC 기준·오늘 보낸 수)을 덮어쓰면 같은 알림이 다시 나간다. 부르는 쪽은 다음 판정에서 다시 읽는다.
+   * 원래 파일(가족·아침 요약 날짜·오늘 보낸 수)을 덮어쓰면 같은 알림이 다시 나간다. 부르는 쪽은 다음 판정에서 다시 읽는다.
    */
   load(now: Date = new Date()): NotifyState {
     let text: string;

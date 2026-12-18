@@ -587,7 +587,7 @@ export class MailboxService {
     return this.entries ?? [];
   }
 
-  /** 스냅샷이 바뀔 때·발송 뒤·VOC 등록 뒤 — 색인은 다시 읽지 않고 연결만 다시 계산한다 */
+  /** 스냅샷이 바뀔 때·발송 뒤 — 색인은 다시 읽지 않고 연결만 다시 계산한다 */
   relink(): void {
     if (this.entries === null) return;
     const before = JSON.stringify([[...this.links.rowLinks], [...this.wikiQueued]]);
@@ -847,14 +847,13 @@ export class MailboxService {
           archived: fl.archived,
         };
         if (e.date) item.date = e.date;
-        if (mark?.voc?.number) item.voc = mark.voc.number;
         if (mark?.task?.file) item.taskFile = mark.task.file;
         if (e.problem) item.problem = e.problem;
         const wiki = this.wikiMarkOf(e.key);
         if (wiki) item.wiki = wiki;
         return item;
       });
-    const links = this.links.threadLinks.get(threadId) ?? { tasks: [], voc: [], sent: [] };
+    const links = this.links.threadLinks.get(threadId) ?? { tasks: [], sent: [] };
     return { id: threadId, threadKey: tv.thread.key, subject: tv.thread.subject, mails, links: structuredClone(links) };
   }
 
@@ -927,12 +926,6 @@ export class MailboxService {
       if (p) paths.set(k, p);
     }
     this.state.setWiki(keys, wiki, paths);
-    this.relinkForce();
-  }
-
-  /** 메일함 VOC 등록 기록 + 연결 다시 계산 */
-  markVoc(key: MailKey, voc: { number: string; ticketId: number }): void {
-    this.state.setVoc(key, voc, this.entryByKey.get(key)?.path);
     this.relinkForce();
   }
 

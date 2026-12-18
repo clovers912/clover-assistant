@@ -1,6 +1,5 @@
 // 메일함 화면(2.10단계 명세 §8·§9) — 시각 표기·칩·내비/사이드바 표시·키보드 판정·선택 다시 잡기·응답 다듬기.
 // React 를 모르는 순수 함수만 둔다. 메일 본문·제목은 데이터다 — 여기서는 글자로만 다루고 HTML 로 해석하지 않는다.
-import { FEATURES } from '../../shared/edition';
 import { MAIL_KEY_RE, MAIL_THREAD_ID_RE } from '../../shared/mailThread';
 import { formatMailDate } from './date';
 import type {
@@ -133,7 +132,7 @@ export function participantsText(row: Pick<MailThreadRow, 'participants' | 'incl
   return names.length > 0 ? names.join(', ') : '(보낸이 없음)';
 }
 
-export type MailChipKind = 'reply' | 'task' | 'voc' | 'wiki' | 'replied' | 'attach' | 'suspicious' | 'ai-reply';
+export type MailChipKind = 'reply' | 'task' | 'wiki' | 'replied' | 'attach' | 'suspicious' | 'ai-reply';
 
 export interface MailChip {
   kind: MailChipKind;
@@ -143,7 +142,7 @@ export interface MailChip {
   state?: string;
 }
 
-/** 줄 칩(§8-2): 회신 필요 · 할 일 · VOC-… · 회신함/회신 추정 · 첨부 · 피싱 의심 */
+/** 줄 칩(§8-2): 회신 필요 · 할 일 · 회신함/회신 추정 · 첨부 · 피싱 의심 */
 export function rowChips(row: MailThreadRow): MailChip[] {
   const chips: MailChip[] = [];
   if (row.suspicious) chips.push({ kind: 'suspicious', label: '피싱 의심', tone: 'coral' });
@@ -151,7 +150,6 @@ export function rowChips(row: MailThreadRow): MailChip[] {
   // 2.16: 로컬 LLM 추정 — 사람이 켠 표시와 구별(물음표·중립 색)
   else if (row.aiReply && !row.archived) chips.push({ kind: 'ai-reply', label: '회신 필요?', tone: 'plain' });
   if (row.links.tasks > 0) chips.push({ kind: 'task', label: '할 일', tone: 'plain' });
-  if (row.links.voc) chips.push({ kind: 'voc', label: row.links.voc, tone: 'cyan' });
   // 2.14 §8-3: 위키 반영 대기(시안) · 위키 반영됨(중립)
   if (row.links.wiki === 'queued') chips.push({ kind: 'wiki', label: '위키 반영 대기', tone: 'cyan', state: 'queued' });
   else if (row.links.wiki === 'done') chips.push({ kind: 'wiki', label: '위키 반영됨', tone: 'plain', state: 'done' });
@@ -269,7 +267,7 @@ export interface MailSelection {
   mailKey: string | null;
   /** 목록에서 고른 자리(스레드가 빠지면 다음 줄) */
   index: number;
-  /** 오른쪽이 읽기 칸인가, 메일함 안의 회신·VOC 등록 화면인가(§8-3) */
+  /** 오른쪽이 읽기 칸인가, 메일함 안의 회신 화면인가(§8-3) */
   sub: MailSubView;
   /**
    * 바깥(view:mail:<키>)에서 고른 스레드 — 새 질의의 목록이 와서 그 스레드를 찾을 때까지(필요하면 [더 보기]로 더 받아)
@@ -283,7 +281,7 @@ export interface MailSelection {
   readHold?: boolean;
 }
 
-export type MailSubView = 'read' | 'reply' | 'voc';
+export type MailSubView = 'read' | 'reply';
 
 export const INITIAL_MAIL_SELECTION: MailSelection = {
   filter: 'all',
@@ -351,7 +349,6 @@ export type MailKeyAction =
   | 'archive'
   | 'replyNeeded'
   | 'unread'
-  | 'voc'
   | 'task'
   | 'wiki'
   | 'prevMail'
@@ -401,8 +398,6 @@ export function mailKeyAction(ctx: MailKeyContext): MailKeyAction | null {
       return 'replyNeeded';
     case 'u':
       return 'unread';
-    case 'v':
-      return FEATURES.voc ? 'voc' : null;
     case 't':
       return 'task';
     case 'w':
@@ -452,9 +447,9 @@ function isCalendarYmd(s: string): boolean {
   return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]);
 }
 
-// ── 대상(회신·VOC 등록을 할 일과 같은 보관소에서 — §8-3) ──
+// ── 대상(회신을 할 일과 같은 보관소에서 — §8-3) ──
 
-/** 회신·VOC 작성 칸의 메일 대상 열쇠(할 일 id 와 섞이지 않게 접두어) */
+/** 회신 작성 칸의 메일 대상 열쇠(할 일 id 와 섞이지 않게 접두어) */
 export const MAIL_TARGET_PREFIX = 'mail:';
 
 export function mailTargetKey(path: string): string {
@@ -490,8 +485,6 @@ function normalizeRow(raw: unknown): MailThreadRow | null {
   };
   const latestDate = str(raw.latestDate);
   if (latestDate) row.latestDate = latestDate;
-  const voc = str(links.voc);
-  if (voc) row.links.voc = voc;
   if (links.replied === 'sent' || links.replied === 'guess') row.links.replied = links.replied;
   if (links.wiki === 'queued' || links.wiki === 'done') row.links.wiki = links.wiki;
   if (raw.aiReply === true) row.aiReply = true;
@@ -621,11 +614,6 @@ export function mailTaskBlock(args: {
     return `이미 할 일이 있습니다(${t.title}${linked.length > 1 ? ` 외 ${linked.length - 1}건` : ''}).`;
   }
   return null;
-}
-
-/** 이 메일로 만든 VOC 번호(메일 상태 · 방금 만든 것). 없으면 undefined */
-export function mailVocDone(mail: MailThreadMail | null, created?: string): string | undefined {
-  return mail?.voc ?? created ?? undefined;
 }
 
 /** 스레드가 처리함인가(남이 보낸 메일이 모두 처리함 — 내 사본은 세지 않는다, §3-2. main `threadArchivedOf` 와 같게) */

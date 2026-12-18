@@ -21,10 +21,9 @@ import holidaysJson from '../../config/holidays-kr.json';
 import { googleAddUrl } from '../../src/shared/calendar';
 import { checkAddInput } from '../../src/main/calendar/add';
 import { IPC, type IpcReply } from '../../src/shared/ipc';
-import { ReflectController, SnapshotService, registerIpc, type IpcDeps } from '../../src/main/ipc';
+import { ReflectController, SnapshotService, registerIpc } from '../../src/main/ipc';
 import { QueueStore } from '../../src/main/queue';
 import { ReflectHistory } from '../../src/main/reflect';
-import { VocSettingsStore } from '../../src/main/voc/settings';
 import { MailSettingsStore, SentLog } from '../../src/main/mail/stores';
 
 describe('googleAddUrl', () => {
@@ -99,8 +98,6 @@ describe('addToCalendar IPC', () => {
       mailSettings: () => new MailSettingsStore(path.join(tmp, 'data')),
       getClaudePath: () => ({ path: 'claude.exe', source: 'default', exists: false }),
       env: { VITEST: '1' },
-      voc: {} as unknown as IpcDeps['voc'],
-      vocSettings: () => new VocSettingsStore(path.join(tmp, 'data')),
       openExternal: async (url: string) => {
         opened.push(url);
       },

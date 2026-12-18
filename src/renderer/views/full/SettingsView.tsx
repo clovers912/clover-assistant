@@ -1,8 +1,7 @@
 // 풀스크린 「설정」 화면(2.9단계 명세 §2 → 2.13단계 §C-0): 왼쪽 세로 칸 목록 9칸
-// [점검 · 나 · 위키 · 달력(포크) · 메일 받기 · 메일 보내기 · AI · VOC · 알림 · 정보] 과 고른 칸. 칸 옆 앰버 점 = 점검 줄의 warn/off 가 그 칸을 가리킴.
+// [점검 · 나 · 위키 · 달력(포크) · 메일 받기 · 메일 보내기 · AI · 알림 · 정보] 과 고른 칸. 칸 옆 앰버 점 = 점검 줄의 warn/off 가 그 칸을 가리킴.
 // 칸은 FullView 가 메모리에 들고 있다(view:setup → 점검, view:settings:<칸> → 그 칸). 저장하지 않은 변경이 있으면 칸을 옮기기 전에 묻는다.
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import type { VocBoard } from '../../../shared/types';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import type { MeHook } from '../../hooks/useMe';
 import type { SetupHook } from '../../hooks/useSetup';
@@ -19,7 +18,6 @@ import { MailInSettings } from './settings/MailInSettings';
 import { MailOutSettings } from './settings/MailOutSettings';
 import { MeSettings } from './settings/MeSettings';
 import { NotifySettings } from './settings/NotifySettings';
-import { VocSettings } from './settings/VocSettings';
 import { WikiSettings } from './settings/WikiSettings';
 import { SetupView } from './SetupView';
 
@@ -33,13 +31,8 @@ export interface SettingsViewProps {
   onTab: (tab: SettingsTab) => void;
   setup: SetupHook;
   me: MeHook;
-  board: VocBoard | null;
   /** 열린 팀 위키 할 일마다의 담당 목록(나 칸 미리보기 — 모르면 null) */
   teamOwners: readonly (readonly string[])[] | null;
-  /** VOC 화면을 열고 로그인 대화상자를 띄운다 */
-  onVocLogin: () => void;
-  /** VOC 보드를 새로 받는다(VOC 칸 저장·로그아웃 뒤) */
-  onVocRefresh?: () => void;
   /** 점검 칸 [확인] 뒤 — 쓸 수 있는 첫 화면으로 */
   onDone: () => void;
   notify: (message: string) => void;
@@ -57,10 +50,7 @@ export function SettingsView({
   onTab,
   setup,
   me,
-  board,
   teamOwners,
-  onVocLogin,
-  onVocRefresh,
   onDone,
   notify,
   today,
@@ -114,7 +104,7 @@ export function SettingsView({
   const teamSyncOn = teamSync.status ? teamSync.status.enabled : teamSync.supported ? null : false;
   // 팀 위키 동기화는 켜 두었을 때만 점(끈 것은 고를 수 있는 상태다)
   const teamTone = teamSync.status?.enabled ? teamSyncSummary(teamSync.status, new Date()).tone : null;
-  const dots = tabDots(setup.status, board, teamTone);
+  const dots = tabDots(setup.status, teamTone);
   const common = { today, notify, panelId: panelId(current.key), tabId: tabId(current.key), onDirty };
 
   const body = (): ReactElement => {
@@ -123,8 +113,6 @@ export function SettingsView({
         return (
           <SetupView
             setup={setup}
-            board={board}
-            onVocLogin={onVocLogin}
             onDone={onDone}
             notify={notify}
             teamSync={teamSync}
@@ -147,18 +135,6 @@ export function SettingsView({
         return <MailOutSettings {...common} />;
       case 'ai':
         return <AiSettings {...common} />;
-      case 'voc':
-        return (
-          <VocSettings
-            board={board}
-            notify={notify}
-            panelId={panelId('voc')}
-            tabId={tabId('voc')}
-            onDirty={onDirty}
-            onLogin={onVocLogin}
-            onRefresh={() => onVocRefresh?.()}
-          />
-        );
       case 'notify':
         return <NotifySettings notify={notify} panelId={panelId('notify')} tabId={tabId('notify')} />;
       case 'info':

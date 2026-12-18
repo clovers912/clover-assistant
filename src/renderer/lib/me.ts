@@ -9,7 +9,7 @@ export interface MeDraft {
   aliases: string;
 }
 
-const SOURCES = new Set<MeSource>(['settings', 'voc', 'none']);
+const SOURCES = new Set<MeSource>(['settings', 'none']);
 
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
@@ -23,7 +23,6 @@ export function normalizeMe(raw: unknown): MeInfo | null {
   if (!isStringArray(r.effective) || !SOURCES.has(r.source as MeSource)) return null;
   const out: MeInfo = { settings: { aliases: [...settings.aliases] }, effective: [...r.effective], source: r.source as MeSource };
   if (typeof settings.name === 'string' && settings.name !== '') out.settings.name = settings.name;
-  if (typeof r.vocName === 'string' && r.vocName.trim() !== '') out.vocName = r.vocName.trim();
   return out;
 }
 
@@ -62,11 +61,6 @@ export function meDraftProblem(draft: MeDraft): string | null {
   return null;
 }
 
-/** 이름 칸 아래 VOC 로그인 이름 안내 */
-export function vocNameNote(vocName: string | undefined): string {
-  return vocName ? `VOC 로그인 이름: ${vocName}(비워 두면 이것)` : 'VOC 에 로그인하지 않아 기본 이름이 없습니다';
-}
-
 export interface MePreview {
   /** 팀 위키 동기화가 꺼져 있거나 팀 할 일을 아직 모르면 수 대신 이 문장 */
   note?: string;
@@ -82,11 +76,10 @@ export interface MePreview {
  */
 export function mePreview(
   draft: MeDraft,
-  vocName: string | undefined,
   teamOwners: readonly (readonly string[])[] | null,
   teamSyncOn: boolean | null,
 ): MePreview {
-  const { names } = myNames(meSettingsOf(draft), vocName);
+  const { names } = myNames(meSettingsOf(draft));
   if (teamSyncOn === false) return { note: '팀 위키 동기화가 꺼져 있습니다', mine: 0, total: 0, names };
   if (!teamOwners) return { note: '팀 위키 할 일을 아직 읽지 않았습니다', mine: 0, total: 0, names };
   return { mine: countMine(teamOwners, names), total: teamOwners.length, names };

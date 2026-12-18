@@ -1,4 +1,4 @@
-// 설정 › 나(2.9단계 §4-4) 훅: 처음 한 번 읽고, VOC 로그인 이름이 바뀌면(로그인·다른 계정) 다시 읽는다.
+// 설정 › 나(2.9단계 §4-4) 훅: 처음 한 번 읽는다.
 // 앱 연결에 getMe 가 없으면 supported:false — 화면은 「나」 칸에 그 사실만 적는다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MeInfo, MeSettings, RadarAPI } from '../../shared/types';
@@ -22,8 +22,7 @@ export interface MeHook {
   save: (settings: MeSettings) => Promise<boolean>;
 }
 
-/** vocKey: VOC 보드의 내 이름(바뀌면 다시 읽는다 — 이름이 비었을 때의 기본값) */
-export function useMe(vocKey: string | undefined): MeHook {
+export function useMe(): MeHook {
   const [info, setInfo] = useState<MeInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const supported = meApi() !== null;
@@ -51,7 +50,7 @@ export function useMe(vocKey: string | undefined): MeHook {
         if (id === seq.current) setError(errorText(err));
       },
     );
-  }, [accept, vocKey]);
+  }, [accept]);
 
   const save = useCallback(
     async (settings: MeSettings): Promise<boolean> => {

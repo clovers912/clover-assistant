@@ -44,21 +44,21 @@ export function isWorkTime(now: Date, work: { workStart: string; workEnd: string
 /** 긴급 신호 한 건(signals.ts 가 만든다) */
 export interface UrgentSignal {
   kind: Exclude<NotifyKind, 'morning'>;
-  /** 가족 키(task:<id>:due:<YYYY-MM-DD> · voc:<id>:sla · voc:<id>:assign) */
+  /** 가족 키(task:<id>:due:<YYYY-MM-DD>) */
   family: string;
-  /** 단계 키(task:<id>:due-today · voc:<id>:sla-warning …) */
+  /** 단계 키(task:<id>:due-today) */
   key: string;
   /** 단계 순위 — 높을수록 나쁘다 */
   rank: number;
   title: string;
   body: string;
   target: string;
-  /** 묶음 문구의 갈래(SLA 초과 · SLA 임박 · 오늘 마감 · 새 배정) */
+  /** 묶음 문구의 갈래(오늘 마감) */
   label: BundleLabel;
 }
 
-export type BundleLabel = 'SLA 초과' | 'SLA 임박' | '오늘 마감' | '새 배정';
-const BUNDLE_ORDER: readonly BundleLabel[] = ['SLA 초과', 'SLA 임박', '오늘 마감', '새 배정'];
+export type BundleLabel = '오늘 마감';
+const BUNDLE_ORDER: readonly BundleLabel[] = ['오늘 마감'];
 
 /** 가족 기록: 보낸(또는 기록한) 가장 높은 순위와 마지막으로 본 시각 */
 export interface FamilyRecord {
@@ -86,8 +86,6 @@ export function dueFamily(taskId: string, today: string): string {
 /** 가족 키가 어느 종류의 것인가(사라진 가족을 지울 때 그 출처의 것만 본다) */
 export function familyKind(family: string): Exclude<NotifyKind, 'morning'> | null {
   if (DUE_FAMILY_RE.test(family)) return 'due';
-  if (family.startsWith('voc:') && family.endsWith(':sla')) return 'vocSla';
-  if (family.startsWith('voc:') && family.endsWith(':assign')) return 'vocAssign';
   return null;
 }
 
@@ -140,32 +138,16 @@ export function bundleText(signals: readonly Pick<UrgentSignal, 'kind' | 'label'
 } {
   const n = signals.length;
   if (n === 0) return { title: '', body: '' };
-  const kinds = new Set(signals.map((s) => s.kind));
-  const labels = new Set(signals.map((s) => s.label));
   let title: string;
   let body: string;
   if (n === 1) {
     title = signals[0].title;
     body = signals[0].body;
-  } else if (kinds.size === 1) {
-    // 같은 종류 여러 건: 제목은 종류와 건수, 내용은 앞 두 건(할 일은 제목, VOC 는 번호)
-    const kind = signals[0].kind;
-    title =
-      kind === 'due'
-        ? `오늘 마감 할 일 ${n}건`
-        : kind === 'vocAssign'
-          ? `VOC 새 배정 ${n}건`
-          : labels.size === 1
-            ? `VOC ${signals[0].label} ${n}건`
-            : `VOC SLA ${n}건`;
-    const heads = signals.slice(0, 2).map((s) => (kind === 'due' ? s.body : s.body.split(' · ')[0]));
-    body = heads.join(', ') + (n > 2 ? ` 외 ${n - 2}건` : '');
   } else {
-    title = `긴급 ${n}건`;
-    body = BUNDLE_ORDER.map((label) => [label, signals.filter((s) => s.label === label).length] as const)
-      .filter(([, c]) => c > 0)
-      .map(([label, c]) => `${label} ${c}`)
-      .join(' · ');
+    // 여러 건(긴급은 오늘 마감 한 종류뿐): 제목은 건수, 내용은 앞 두 건의 할 일 제목
+    title = `오늘 마감 할 일 ${n}건`;
+    const heads = signals.slice(0, 2).map((s) => s.body);
+    body = heads.join(', ') + (n > 2 ? ` 외 ${n - 2}건` : '');
   }
   if (hideContent) body = `${n}건`;
   return { title, body };
@@ -175,8 +157,6 @@ export function bundleText(signals: readonly Pick<UrgentSignal, 'kind' | 'label'
 export interface MorningNumbers {
   dueToday: number;
   overdue: number;
-  slaWarning: number;
-  slaExceeded: number;
   deferred: number;
   /** 이번 요약에 넣은 「내일 아침」 깨움 수(2.12단계 §3-4). 없으면 0 */
   snoozed?: number;
@@ -187,13 +167,11 @@ export function morningText(n: MorningNumbers, hideContent: boolean): { title: s
   const parts: string[] = [];
   if (n.dueToday > 0) parts.push(`오늘 마감 ${n.dueToday}`);
   if (n.overdue > 0) parts.push(`지남 ${n.overdue}`);
-  if (n.slaWarning > 0) parts.push(`SLA 임박 ${n.slaWarning}`);
-  if (n.slaExceeded > 0) parts.push(`초과 ${n.slaExceeded}`);
   if (n.deferred > 0) parts.push(`보류 ${n.deferred}`);
   const snoozed = n.snoozed ?? 0;
   if (snoozed > 0) parts.push(`나중에 ${snoozed}`);
   if (parts.length === 0) return { title: '오늘 요약 — 급한 것 없음', body: '', quiet: true };
-  const total = n.dueToday + n.overdue + n.slaWarning + n.slaExceeded + n.deferred + snoozed;
+  const total = n.dueToday + n.overdue + n.deferred + snoozed;
   return { title: '오늘 요약', body: hideContent ? `${total}건` : parts.join(' · '), quiet: false };
 }
 
@@ -217,7 +195,7 @@ export function morningTotalOf(body: string): number {
 
 /**
  * 보류 요약 문구(2.12단계 §5-1): 아침 요약 + 긴급이 함께 모였을 때 한 장. 제목 「보류한 알림 N건」(긴급 수 + 1),
- * 내용 「오늘 요약 · SLA 초과 1 · 오늘 마감 2」(긴급 갈래는 bundleText 섞임 문구와 같은 순서, 0 은 뺀다). 내용 숨김이면 「N건」
+ * 내용 「오늘 요약 · 오늘 마감 2」(긴급 갈래는 bundleText 섞임 문구와 같은 순서, 0 은 뺀다). 내용 숨김이면 「N건」
  */
 export function heldText(
   _morning: { title: string; body: string },

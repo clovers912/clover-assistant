@@ -1,6 +1,6 @@
 // 2.7단계 e2e: 처음 실행 점검(docs/stage2.7-contract.md).
 //   (a) 고른 위키 폴더(app-settings.json)가 없으면 처음 실행에 사이드바 대신 풀스크린 설정 › 점검이 뜬다 — 위키 없음·메일 없음은
-//       '쓸 수 없음', claude(가짜)는 사용 가능. [확인] 뒤에는 VOC 화면으로 가고, 다시 띄우면 점검 없이 사이드바로 뜬다
+//       '쓸 수 없음', claude(가짜)는 사용 가능. [확인] 뒤에는 메일 화면으로 가고, 다시 띄우면 점검 없이 사이드바로 뜬다
 //       (사이드바는 오류 대신 '위키 폴더가 없습니다' + [설정])
 //   (b) 위키가 있으면 처음 실행에도 사이드바로 뜨고, 풀스크린 내비의 '설정'으로 볼 수 있다
 // 폴더 고르기 창(dialog)은 시험하지 않는다 — 고른 결과는 app-settings.json 으로 대신 준다. 먼저 `npm run package`.
@@ -9,7 +9,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication } from '@playwright/test';
 import { CALENDAR_ENABLED, MAIL_SEND_OPTIONAL, TASKS_MENU_ENABLED } from '../../src/shared/fork';
-import { FEATURES } from '../../src/shared/edition';
 import { FIXTURE_WIKI, closeApp, launchApp, treeDigest, watchLogs, windowByMode, windowVisibility, type AppLogs, openTasksPage } from './app';
 
 const TODAY = '2026-09-23';
@@ -78,7 +77,7 @@ test('고른 위키 폴더가 없으면 처음 실행에 설정 › 점검이 �
   else await expect(full.getByTestId('nav-tasks')).toHaveCount(0);
 
   await full.getByTestId('setup-done').click();
-  await expect(full.getByTestId('full')).toHaveAttribute('data-page', FEATURES.voc ? 'voc' : 'mail');
+  await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'mail');
   await expect.poll(() => readSettings(dataDir)).toEqual({ wikiRoot: path.resolve(wiki), setupSeen: true });
   // 할 일 화면은 오류 대신 위키 없음 안내
   await openTasksPage(full);

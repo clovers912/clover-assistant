@@ -1,9 +1,9 @@
-// 알림 N1 단위 시험 공용 도구(2.9단계 §12-2): 가짜 시계·가짜 저장소·스냅샷·VOC 보드 만들기. electron 없음.
+// 알림 N1 단위 시험 공용 도구(2.9단계 §12-2): 가짜 시계·가짜 저장소·스냅샷 만들기. electron 없음.
 import { loadConfig, parseLocalDateTime } from '../../src/main/config';
 import { NotifyService, type NotifyServiceOptions, type ToastRequest } from '../../src/main/notify/service';
 import { emptyNotifyState, type NotifyState } from '../../src/main/notify/store';
 import { defaultNotifySettings } from '../../src/shared/notify';
-import type { InboxState, NotifySettings, Snapshot, Task, VocBoard, VocLane, VocTicket } from '../../src/shared/types';
+import type { InboxState, NotifySettings, Snapshot, Task } from '../../src/shared/types';
 
 /** config/holidays-kr.json(9/24~26 추석) */
 export const HOLIDAYS = loadConfig({}).holidays;
@@ -31,43 +31,18 @@ export function snapshot(today: string, tasks: Task[], overdue = 0): Snapshot {
   };
 }
 
-export function ticket(id: number, over: Partial<VocTicket> = {}): VocTicket {
-  return {
-    id,
-    number: `VOC-2026-${String(id).padStart(4, '0')}`,
-    title: `티켓 ${id}`,
-    status: 'in_progress',
-    createdAt: '2026-09-20T00:00:00Z',
-    text: '',
-    ageDays: 1,
-    ageBusinessDays: 1,
-    ...over,
-  };
+/** 오늘(today) 마감인 열린 할 일들(id 마다 하나) — 오후 4시(DUE_ALERT_TIME)부터 긴급 신호가 된다 */
+export function dueSnap(today: string, ids: readonly string[], overdue = 0): Snapshot {
+  return snapshot(
+    today,
+    ids.map((id) => task({ id, due: today, title: `마감 ${id}` })),
+    overdue,
+  );
 }
 
-function lane(key: string, tickets: VocTicket[], me = false): VocLane {
-  return {
-    key,
-    label: key,
-    ...(me ? { me: true } : {}),
-    tickets,
-    summary: { total: tickets.length, slaExceeded: 0, slaWarning: 0, p1: 0 },
-  };
-}
-
-/** 미배정 · 나(101) · 다른 사람(102) 칸 */
-export function board(
-  parts: { unassigned?: VocTicket[]; mine?: VocTicket[]; other?: VocTicket[] },
-  over: Partial<VocBoard> = {},
-): VocBoard {
-  return {
-    state: 'ok',
-    fetchedAt: '2026-09-23T00:00:00Z',
-    lanes: [lane('unassigned', parts.unassigned ?? []), lane('user:101', parts.mine ?? [], true), lane('user:102', parts.other ?? [])],
-    totals: { team: 0, unassigned: 0, slaExceeded: 0, slaWarning: 0 },
-    me: { id: 101, name: '홍길동' },
-    ...over,
-  };
+/** 그날 아침 요약을 이미 보낸 것으로(긴급만 보려는 시험) — 첫 판정 전에 부른다 */
+export function skipMorning(h: { saved: NotifyState | null }, day: string): void {
+  h.saved = { ...(h.saved ?? emptyNotifyState()), morning: day };
 }
 
 /** 가짜 시계·저장소·Windows 알림으로 만든 NotifyService */

@@ -1,11 +1,11 @@
-// 설정 › 점검(2.7단계 명세 §4, 2.9단계에서 「환경 점검」 → 「설정」): main 이 준 SetupStatus 와 VOC 보드를 화면의 점검 줄로 바꾼다.
+// 설정 › 점검(2.7단계 명세 §4, 2.9단계에서 「환경 점검」 → 「설정」): main 이 준 SetupStatus 를 화면의 점검 줄로 바꾼다.
 // 내비의 쓸 수 없는 메뉴 이유(2.9단계 §1)도 여기서 정한다. 순수 함수만.
 import { FEATURES } from '../../shared/edition';
 import { MAIL_RECEIVE_OPTIONAL, MAIL_SEND_OPTIONAL } from '../../shared/fork';
-import type { SetupLine, SetupStatus, VocBoard } from '../../shared/types';
+import type { SetupLine, SetupStatus } from '../../shared/types';
 import { textOf } from './tasks';
 
-export type SetupKey = 'wiki' | 'claude' | 'mail' | 'voc' | 'notify' | 'mailIn' | 'ai' | 'team' | 'secrets';
+export type SetupKey = 'wiki' | 'claude' | 'mail' | 'notify' | 'mailIn' | 'ai' | 'team' | 'secrets';
 /** ok 사용 가능 · off 쓸 수 없음 · warn 쓸 수는 있지만 확인 필요 · wait 확인 중 */
 export type SetupTone = 'ok' | 'off' | 'warn' | 'wait';
 
@@ -107,7 +107,7 @@ function wikiRow(s: SetupStatus): SetupRow {
       state: wiki.pending ? '다시 시작 필요' : '쓰지 않음',
       detail: wiki.pending
         ? `개인 위키를 쓰지 않도록 설정되어 있습니다. 새로 고른 폴더(${wiki.pending})는 다시 시작하면 적용됩니다.`
-        : `개인 위키를 쓰지 않도록 설정했습니다(설정 › 위키). ${FEATURES.voc || FEATURES.teamWiki ? '할 일은 팀 위키·VOC 에서만 나옵니다.' : '메일만 씁니다.'}`,
+        : `개인 위키를 쓰지 않도록 설정했습니다(설정 › 위키). ${FEATURES.teamWiki ? '할 일은 팀 위키에서만 나옵니다.' : '메일만 씁니다.'}`,
     };
   }
   // 설정 › 위키에서 「없음」으로 바꿔 다시 시작을 기다린다 — 폴더 경로로 보이지 않는다
@@ -143,7 +143,7 @@ function wikiRow(s: SetupStatus): SetupRow {
       ? `${where}가 없습니다.${pending}`
       : wiki.source === 'env'
         ? `${where}가 없습니다. 환경 변수를 고치거나 지워야 합니다.`
-        : `${where}에 위키 폴더가 없습니다. 개인 위키(Obsidian 볼트)가 있으면 [폴더 고르기]로 고르세요. 없으면 ${FEATURES.voc ? 'VOC' : '메일'}만 씁니다.`,
+        : `${where}에 위키 폴더가 없습니다. 개인 위키(Obsidian 볼트)가 있으면 [폴더 고르기]로 고르세요. 없으면 메일만 씁니다.`,
     effect: '할 일 · 반영 대기 · 메일 회신',
     path: wiki.path,
   };
@@ -188,33 +188,6 @@ function mailRow(s: SetupStatus, optional: boolean = MAIL_SEND_OPTIONAL): SetupR
     detail: textOf(s.mail.problem) || '메일 계정이 없습니다.',
     effect: '메일 회신 보내기',
   };
-}
-
-function vocRow(board: VocBoard | null): SetupRow {
-  const base = { key: 'voc' as const, title: 'VOC 로그인' };
-  if (!board || board.state === 'loading') return { ...base, tone: 'wait', state: '확인 중', detail: 'VOC 서버에 연결하는 중입니다.' };
-  if (board.state === 'login') {
-    return {
-      ...base,
-      tone: 'off',
-      state: '로그인 필요',
-      detail: 'VOC 계정으로 한 번 로그인하면 이 PC에 암호화해 기억합니다.',
-      effect: 'VOC 보드 · 티켓 처리',
-    };
-  }
-  if (board.state === 'notConfigured') {
-    return { ...base, tone: 'off', state: '설정 필요', detail: textOf(board.message) || 'VOC 설정이 필요합니다.', effect: 'VOC 보드 · 티켓 처리' };
-  }
-  if (!board.fetchedAt) {
-    return {
-      ...base,
-      tone: 'warn',
-      state: '연결 안 됨',
-      detail: textOf(board.message) || 'VOC 서버에 연결하지 못했습니다. 사내망에 연결돼 있는지 확인하세요.',
-    };
-  }
-  const who = textOf(board.me?.name);
-  return { ...base, tone: 'ok', state: '로그인됨', detail: who ? `${who}(으)로 로그인했습니다.` : '로그인했습니다.' };
 }
 
 function hmOfIso(iso: string): string {
@@ -280,15 +253,14 @@ function lineRow(key: keyof typeof LINE_TITLE, line: SetupLine | undefined, mail
   };
 }
 
-/** 점검 줄: 위키 폴더 · Claude Code · 메일 계정 · 메일 받기 · AI · VOC 로그인 · 알림 · 팀 기본값 · 저장된 비밀(있을 때만) */
-export function setupRows(status: SetupStatus, board: VocBoard | null): SetupRow[] {
+/** 점검 줄: 위키 폴더 · Claude Code · 메일 계정 · 메일 받기 · AI · 알림 · 팀 기본값 · 저장된 비밀(있을 때만) */
+export function setupRows(status: SetupStatus): SetupRow[] {
   const rows: SetupRow[] = [wikiRow(status), claudeRow(status), mailRow(status)];
-  // 공개판은 가린 기능(로컬 LLM·VOC·팀 위키)의 줄을 뺀다(src/shared/edition.ts)
+  // 공개판은 가린 기능(로컬 LLM·팀 위키)의 줄을 뺀다(src/shared/edition.ts)
   for (const key of FEATURES.localLlm ? (['mailIn', 'ai'] as const) : (['mailIn'] as const)) {
     const r = lineRow(key, status[key]);
     if (r) rows.push(r);
   }
-  if (FEATURES.voc) rows.push(vocRow(board));
   const notify = notifyRow(status);
   if (notify) rows.push(notify);
   for (const key of FEATURES.teamWiki ? (['team', 'secrets'] as const) : (['secrets'] as const)) {
@@ -299,9 +271,9 @@ export function setupRows(status: SetupStatus, board: VocBoard | null): SetupRow
 }
 
 /** 쓸 수 없는(off) 항목 수 — 내비 '설정' 옆 수 */
-export function setupProblemCount(status: SetupStatus | null, board: VocBoard | null): number {
+export function setupProblemCount(status: SetupStatus | null): number {
   if (!status) return 0;
-  return setupRows(status, board).filter((r) => r.tone === 'off').length;
+  return setupRows(status).filter((r) => r.tone === 'off').length;
 }
 
 /** 개인 위키가 없어 반영 대기를 쓸 수 없을 때 반영 대기 화면의 문장 */
@@ -311,7 +283,6 @@ export const QUEUE_NO_WIKI = '개인 위키가 없어 반영할 수 없습니다
 export interface NavAvailability {
   tasks?: string;
   queue?: string;
-  voc?: string;
 }
 
 export function navAvailability(input: {
@@ -320,13 +291,11 @@ export function navAvailability(input: {
   hasSnapshot: boolean;
   /** 스냅샷이 개인 위키 없이 만들어졌는가(2.9단계 B — 팀 위키만) */
   personalMissing?: boolean;
-  board: VocBoard | null;
 }): NavAvailability {
   const out: NavAvailability = {};
   const noPersonal = wikiMissing(input.status) || input.personalMissing === true;
   if (!input.hasSnapshot && wikiMissing(input.status)) out.tasks = '위키 없음';
   if (noPersonal) out.queue = '개인 위키가 없어 반영할 수 없습니다';
   else if (input.status && !input.status.claude.ok) out.queue = 'Claude Code 없음';
-  if (input.board?.state === 'notConfigured') out.voc = textOf(input.board.message) || 'VOC 설정이 필요합니다';
   return out;
 }

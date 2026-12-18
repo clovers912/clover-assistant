@@ -66,17 +66,17 @@ export const MAIL_SEND_OPTIONAL = true;
 export const MAIL_RECEIVE_OPTIONAL = true;
 
 /**
- * 알림은 하루 한 번 아침 요약만. 소유자 결정 2026-12-14(「일별이 나의 최소 단위」 · 「항목만 중요해」 · VOC SLA 는 「내 업무랑 전혀 상관없어」):
+ * 알림은 하루 한 번 아침 요약만. 소유자 결정 2026-12-14(「일별이 나의 최소 단위」 · 「항목만 중요해」):
  * 아침 요약을 오늘 캘린더 일정의 이름으로 만들고(누르면 대시보드 — 「캘린더 알림만, 주간 할 일은 항상 있을 거 같아」),
  * 일정이 없는 날은 만들지 않으며,
- * 낮 동안의 긴급 알림(할 일 오늘 마감 · VOC SLA · VOC 새 배정)은 만들지 않는다.
+ * 낮 동안의 긴급 알림(할 일 오늘 마감)은 만들지 않는다.
  */
 export const MORNING_AGENDA_ENABLED = true;
 export const URGENT_NOTIFY_ENABLED = false;
 
 /**
  * 사이드바 정원. 소유자 결정 2026-12-14(「빼버리고 채워」 · 레퍼런스 1·2번 「같이 진행」): 위키 할 일 목록 자리를
- * 이번 주 할 일(주간 파일) · 클로버 화분 · 호랑이로 채우고, 상태 줄의 VOC 칸을 뺀다. 목록 코드는 남기고 입구만 닫는다.
+ * 이번 주 할 일(주간 파일) · 클로버 화분 · 호랑이로 채운다. 목록 코드는 남기고 입구만 닫는다.
  * 설계 docs/superpowers/specs/2026-12-14-sidebar-garden-design.md
  */
 export const SIDEBAR_GARDEN_ENABLED = true;

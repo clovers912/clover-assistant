@@ -1,6 +1,6 @@
 // 2.10단계 B(메일함 화면) 시험 — docs/stage2.10-contract.md §14-3 (a)~(k).
-// 테스트 사본(test/fixtures/wiki — 가상 업체·사람·*.example 주소만)의 임시 복사본 + 로컬 가짜 SMTP + 가짜 voc-cli + 가짜 claude 만 쓴다.
-// 실제 위키·메일 서버·VOC 서버는 부르지 않는다. raw/ 는 시나리오 전후로 해시가 같아야 한다(새 메일을 복사해 넣는 (i) 의 그 파일만 빼고).
+// 테스트 사본(test/fixtures/wiki — 가상 업체·사람·*.example 주소만)의 임시 복사본 + 로컬 가짜 SMTP + 가짜 claude 만 쓴다.
+// 실제 위키·메일 서버는 부르지 않는다. raw/ 는 시나리오 전후로 해시가 같아야 한다(새 메일을 복사해 넣는 (i) 의 그 파일만 빼고).
 // 먼저 `npm run package`.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,6 @@ import {
   settle,
   startFakeSmtp,
   treeDigest,
-  vocCalls,
   watchLogs,
   windowByMode,
   windowVisibility,
@@ -30,13 +29,10 @@ const DR_KEY = 'm:bf8c93c59bfbee0e';
 const NOW = '2026-09-23T10:00';
 const TODO = '_private/mgmt/내 할 일.md';
 const DR = 'raw/mail/대륙물산/2026/2026-09-21_1100_박담당_자재 단가 문의_d1d2d3.md';
-const HG_EXISTING = 'raw/mail/한결케미칼/2026/2026-09-15_1728_EHS팀_통영공장 인벤토리 확인 요청_a1b2c3.md';
 /** 테스트 사본의 미확인 스레드(기준선 9/20 10:00 — 격리 · 서식 안내 · 대륙물산 · 한결 9/22) */
 const FIXTURE_UNREAD = 4;
 /** 「전체」 스레드 수(노이즈 추정 2개 빠짐) */
 const FIXTURE_THREADS = 7;
-/** 가짜 voc-cli 가 ticket create 에 주는 번호 */
-const CREATED_PREFIX = 'VOC-2026-';
 
 let app: ElectronApplication | null = null;
 let logs: AppLogs | null = null;
@@ -84,7 +80,7 @@ test.afterEach(async ({}, testInfo) => {
   }
 });
 
-async function start(opts: { smtp?: boolean; voc?: boolean } = {}): Promise<{ sidebar: Page; full: Page }> {
+async function start(opts: { smtp?: boolean } = {}): Promise<{ sidebar: Page; full: Page }> {
   sandbox = createWikiSandbox('wiki-radar-e2e-mailbox-');
   rawCheck = { before: rawDigest(), ignore: new Set() };
   if (opts.smtp) smtp = await startFakeSmtp();
@@ -93,7 +89,6 @@ async function start(opts: { smtp?: boolean; voc?: boolean } = {}): Promise<{ si
     dataDir: sandbox.data,
     now: NOW,
     ...(smtp ? { smtp: { port: smtp.port } } : {}),
-    ...(opts.voc ? { voc: { mode: 'ok' } } : {}),
   });
   logs = watchLogs(app);
   const sidebar = await windowByMode(app, 'sidebar');
@@ -159,11 +154,9 @@ test('(a)(b)(c)(d)(e)(i)(k) 내비·사이드바 · 목록·안전한 본문·�
   const full = await openMailbox(sidebar);
   expect(full).toBe(fullEarly);
 
-  await test.step('(a) 내비: 「들어오는 것」 안 [메일]이 [VOC] 위, 수 = 미확인 스레드', async () => {
+  await test.step('(a) 내비: 「들어오는 것」 첫 칸이 [메일], 수 = 미확인 스레드', async () => {
     const group = full.locator('ul[aria-labelledby="nav-group-incoming"] > li button');
     await expect(group.nth(0)).toHaveAttribute('data-testid', 'nav-mail');
-    if (FEATURES.voc) await expect(group.nth(1)).toHaveAttribute('data-testid', 'nav-voc');
-    else await expect(full.getByTestId('nav-voc')).toHaveCount(0);
     await expect(full.getByTestId('nav-mail')).toHaveAttribute('aria-current', 'page');
     await expect(full.locator('.titlebar-page')).toHaveText('메일');
     await expect(full.getByTestId('mail-filter-all')).toHaveAttribute('data-count', String(FIXTURE_THREADS));
@@ -449,78 +442,6 @@ test('(f)(h) 메일함 회신(가짜 SMTP — 위키 그대로, 보낸 뒤 처�
       .toBe(1);
     // main 도 다시 넣지 않는다
     await expect(full.evaluate((p) => window.radar.createMailTask!({ path: p, title: '또' }), DR)).rejects.toThrow('이미 할 일이 있습니다');
-  });
-});
-
-test('(g) VOC 등록: 할 일 없는 메일은 메일만으로(위키 그대로) · 할 일과 연결된 메일은 기존 V3b(할 일 줄에 [voc::])', async () => {
-  test.skip(!FEATURES.voc, 'VOC 를 끈 판');
-  test.setTimeout(150_000);
-  const { full } = await start({ voc: true });
-  const wikiBefore = treeDigest(sandbox!.wiki);
-
-  await test.step('대륙물산(할 일 없음) → mail-voc-view → 확인 → ticket create … --source email → 「VOC-…」 배지', async () => {
-    await pick(full, '자재 단가 문의');
-    await full.getByTestId('btn-mail-voc').click();
-    const view = full.getByTestId('mail-voc-view');
-    await expect(view).toBeVisible();
-    await expect(view).toContainText('위키에는 쓰지 않습니다', { timeout: 15_000 });
-    const panel = view.getByTestId('voc-create-panel');
-    await expect(panel.getByTestId('voc-create-title')).toHaveValue('자재 단가 문의 드립니다', { timeout: 15_000 });
-    for (const id of ['voc-create-customer', 'voc-create-system']) {
-      const sel = panel.getByTestId(id);
-      if (!(await sel.inputValue())) {
-        const first = await sel.evaluate((el) => [...(el as HTMLSelectElement).options].find((o) => o.value !== '' && !o.disabled)?.value ?? '');
-        await sel.selectOption(first);
-      }
-    }
-    await settle(full);
-    await full.screenshot({ path: path.join(RESULTS_DIR, 'mailbox-voc.png') });
-    await panel.getByTestId('btn-voc-create-submit').click();
-    const dialog = full.getByTestId('voc-confirm');
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('메일 상태');
-    expect(vocCalls(app!, 'ticket create'), '확인 전에는 만들지 않는다').toEqual([]);
-    await dialog.getByTestId('btn-voc-confirm').click();
-    await expect(view.getByTestId('mail-voc-done')).toContainText(CREATED_PREFIX, { timeout: 30_000 });
-    const creates = vocCalls(app!, 'ticket create');
-    expect(creates).toHaveLength(1);
-    expect(creates[0].join(' ')).toMatch(/--source email/);
-    expect(treeDigest(sandbox!.wiki), '메일만 등록은 위키에 쓰지 않는다').toEqual(wikiBefore);
-    await view.getByTestId('btn-mail-back').click();
-    await expect(full.getByTestId('btn-mail-voc')).toHaveAttribute('data-done', new RegExp(CREATED_PREFIX));
-    await expect(rowWith(full, '자재 단가 문의').getByTestId('mail-chip-voc')).toBeVisible();
-    // main 도 두 번 등록하지 않는다
-    const again = await full.evaluate((p) => window.radar.getMailVocCreateContext!(p), DR);
-    expect(again?.existing).toMatch(new RegExp(CREATED_PREFIX));
-  });
-
-  await test.step('한결케미칼 9/15 메일(할 일 하나와 연결) → 기존 V3b → 할 일 줄 끝에 [voc:: …]', async () => {
-    await pick(full, '통영공장 CMS 인벤토리');
-    await full.getByTestId('mail-thread-item').filter({ hasText: '9월 15일' }).click();
-    await expect(full.getByTestId('mail-reader')).toHaveAttribute('data-mail-key', /^[mup]:/);
-    await full.getByTestId('btn-mail-voc').click();
-    const view = full.getByTestId('mail-voc-view');
-    await expect(view).toContainText('할 일 줄 끝에', { timeout: 15_000 });
-    const panel = view.getByTestId('voc-create-panel');
-    const desc = panel.getByTestId('voc-create-desc');
-    await expect(desc).not.toHaveValue('', { timeout: 15_000 });
-    // 원본 본문의 — 는 CP949 밖이다(2.6 시험과 같다)
-    await desc.fill((await desc.inputValue()).replace(/[—–]/g, '-'));
-    for (const id of ['voc-create-customer', 'voc-create-system']) {
-      const sel = panel.getByTestId(id);
-      if (!(await sel.inputValue())) {
-        const first = await sel.evaluate((el) => [...(el as HTMLSelectElement).options].find((o) => o.value !== '' && !o.disabled)?.value ?? '');
-        await sel.selectOption(first);
-      }
-    }
-    await expect(panel.getByTestId('btn-voc-create-submit')).toBeEnabled();
-    await panel.getByTestId('btn-voc-create-submit').click();
-    await full.getByTestId('voc-confirm').getByTestId('btn-voc-confirm').click();
-    await expect(view.getByTestId('mail-voc-done')).toBeVisible({ timeout: 30_000 });
-    await expect
-      .poll(() => lf(sandbox!.read(TODO)).split('\n').find((l) => l.includes(`[mail:: ${HG_EXISTING}]`)) ?? '')
-      .toMatch(/\[voc:: VOC-2026-\d+\]/);
-    expect(vocCalls(app!, 'ticket create')).toHaveLength(2);
   });
 });
 

@@ -6,7 +6,7 @@
 // - 시험 모드는 ③ 을 teamSync 설정이 임시 폴더를 가리킬 때만 — DEFAULT_TEAM_REMOTE·UNC(\\…) 는 읽지 않는다(실제 NAS 를 부르지 않는다).
 // - 팀원 누구나 고칠 수 있는 파일이라: 비밀 키(pass·password·key·apiKey·token·secret)가 어느 깊이든 있으면 파일 전체를 쓰지 않고,
 //   AI(로컬 LLM 주소·모델) 칸 `ai` 는 통째로 버린다 — 각자 설정·[연결 시험](소유자 결정 2026-10-19).
-// - 비밀번호가 가는 서버(메일 받기·보내기 서버, VOC 주소)는 내장 서버와 같은 도메인이거나 사설망·루프백 IP 일 때만 받는다 —
+// - 비밀번호가 가는 서버(메일 받기·보내기 서버)는 내장 서버와 같은 도메인이거나 사설망·루프백 IP 일 때만 받는다 —
 //   팀 파일 하나로 모두의 비밀번호를 다른 서버로 돌리지 못하게. 업데이트 서버는 끄기('off')만 받는다(받은 설치 파일을
 //   서명 확인 없이 설치하므로, 팀 파일로 다른 서버를 가리키게 하지 못한다).
 import fs from 'node:fs';
@@ -16,7 +16,6 @@ import { wikiPathProblem } from '../appSettings';
 import { localDateTimeString } from '../config';
 import { writeJsonAtomic } from '../queue';
 import { DEFAULT_SMTP_HOST, isLoopbackHost } from '../mail/account';
-import { VOC_DEFAULT_API_URL, normalizeVocApiUrl } from '../voc/api';
 import { errCode, readTextFile } from '../wiki/fsutil';
 import { hostProblem, intervalProblem, isPrivateIp, normalizeUpdateUrl, portProblem } from './fields';
 
@@ -60,8 +59,6 @@ export function teamServerProblem(host: string, builtinHost: string): string | n
   if (h === base || h.endsWith(`.${base}`)) return null;
   return `팀 기본값으로는 ${base} 의 서버나 사내망 IP 만 받습니다(비밀번호가 가는 서버라 — 다른 서버는 각자 설정에서 넣으세요)`;
 }
-
-const VOC_DEFAULT_HOST = new URL(VOC_DEFAULT_API_URL).hostname;
 
 function obj(v: unknown): Record<string, unknown> | null {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -110,13 +107,6 @@ export function parseTeamDefaults(raw: unknown): { values: TeamDefaultValues; pr
   }
   // AI(로컬 LLM 주소·모델)는 팀 기본값으로 받지 않는다 — 각자 설정 › AI 에서 넣고 [연결 시험]을 거친다(소유자 결정 2026-10-19)
   if (r.ai !== undefined) drop('ai', 'AI 는 팀 기본값으로 정하지 않습니다 — 각자 설정 › AI 에서 넣고 [연결 시험]을 누르세요');
-  const voc = obj(r.voc);
-  if (voc && voc.apiUrl !== undefined) {
-    const u = normalizeVocApiUrl(voc.apiUrl);
-    const p = u ? teamServerProblem(new URL(u).hostname, VOC_DEFAULT_HOST) : 'https://호스트[:포트] 모양이 아닙니다';
-    if (u && !p) values.voc = { apiUrl: u };
-    else drop('voc.apiUrl', p as string);
-  }
   const up = obj(r.update);
   if (up && up.url !== undefined) {
     const u = normalizeUpdateUrl(up.url);

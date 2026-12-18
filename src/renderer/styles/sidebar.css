@@ -142,20 +142,14 @@
   white-space: nowrap;
 }
 
-/* 위키 「변경 N」 칸(3a단계 §10-1)이 붙으면 VOC 칸이 남는 폭을 쓰고 나머지 칸은 글자 폭만큼(아이콘은 VOC 칸만) */
-.sb-status--changes,
-.sb-status--voc.sb-status--changes {
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-columns: auto;
-}
-
+/* 위키 「변경 N」 칸(3a단계 §10-1)이 붙으면 칸이 좁아지므로 아이콘을 숨기고 글자만(칸 너비는 .sb-status 그대로 같은 너비) */
 .sb-status--changes .sb-status-item {
   padding: 0 7px;
   gap: 4px;
   white-space: nowrap;
 }
 
-.sb-status--changes .sb-status-item:not(.sb-status-item--voc) > .icon {
+.sb-status--changes .sb-status-item > .icon {
   display: none;
 }
 
