@@ -28,6 +28,7 @@ import type { TrendsService } from '../trends/service';
 import type { TarotService } from '../tarot/service';
 import type { WeatherService } from '../weather/service';
 import { DASHBOARD_IPC } from '../../shared/dashboardIpc';
+import { EMPTY_GRAPH, type GraphData } from '../../shared/graph';
 
 export { DASHBOARD_IPC, DASHBOARD_EVENT_KINDS, type DashboardEventKind } from '../../shared/dashboardIpc';
 
@@ -61,6 +62,8 @@ export interface DashboardIpcDeps {
   weeklyWriteBlock?: () => string | null;
   /** 주간보고 초안 만들고 열기 — 만든 파일 경로 */
   report?: (monday: string) => Promise<{ file: string }>;
+  /** 위키 항해 지도 데이터(두 볼트를 읽기만) — 없으면 빈 지도 */
+  graph?: () => Promise<GraphData>;
 }
 
 type Register = (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => void;
@@ -143,6 +146,8 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
     return wrote(d.weekly.postpone(requireMonday(monday), refs.map(requireRef)));
   });
   handle(C.weeklyHideCarry, (_e, monday): WeeklyView => wrote(d.weekly.hideCarry(requireMonday(monday))));
+  // 위키 항해 지도 — 인자 없음
+  handle(C.getGraph, async (): Promise<GraphData> => (d.graph ? d.graph() : { ...EMPTY_GRAPH, groups: [], nodes: [], links: [] }));
   // 주간보고 초안 — 저장 폴더가 없어졌으면 다시 고르게 하고 기억한 뒤 한 번 더. 취소면 빈 경로
   handle(C.weeklyReport, async (_e, monday): Promise<{ file: string }> => {
     const m = requireMonday(monday);

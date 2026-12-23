@@ -71,9 +71,10 @@ const VIEWS = [
   'changes-team',
   'settings',
   'calendar',
+  'graph',
 ];
 /** 기본으로 찍는 화면(메일함 회신은 고를 때만, 팀 변경은 --team 일 때만) */
-const DEFAULT_VIEWS = VIEWS.filter((v) => !['mailbox-reply', 'mail-wiki', 'changes-team', 'settings', 'calendar'].includes(v));
+const DEFAULT_VIEWS = VIEWS.filter((v) => !['mailbox-reply', 'mail-wiki', 'changes-team', 'settings', 'calendar', 'graph'].includes(v));
 /** settings 화면에서 찍을 칸(순서대로) */
 const SETTINGS_SHOTS = ['check', 'wiki', 'calendar', 'dashboard', 'mailIn', 'mailOut', 'ai', 'info'];
 /** --sample-settings 의 가짜 POP3 비밀번호(가짜 서버 안에서만 쓴다 — 저장하지 않는다) */
@@ -100,12 +101,12 @@ const SAMPLE_NOTE = '9/22 집계 배치 재실행으로 8월분 사용량 반영
 const WATCHDOG_MS = 120_000;
 
 const USAGE = `쓰기: node scripts/shot.mjs [--wiki <위키 경로>] [--today YYYY-MM-DD] [--out <폴더>]
-                          [--views sidebar,full,form,queue,reply,mailbox,mailbox-reply,mail-wiki,search,changes,changes-team,settings,calendar]
+                          [--views sidebar,full,form,queue,reply,mailbox,mailbox-reply,mail-wiki,search,changes,changes-team,settings,calendar,graph]
                           [--task <taskId|제목 일부>] [--sample-queue] [--sample-mail] [--sample-changes] [--sample-settings] [--team]
   --wiki          읽을 위키 (기본 test/fixtures/wiki)
   --today         오늘로 칠 날짜 (기본 실제 오늘)
   --out           스크린샷 폴더 (기본 test-results/shots)
-  --views         찍을 화면 (기본 sidebar,full,form,queue,reply,mailbox,search,changes — mailbox-reply·mail-wiki·settings·calendar 는
+  --views         찍을 화면 (기본 sidebar,full,form,queue,reply,mailbox,search,changes — mailbox-reply·mail-wiki·settings·calendar·graph 는
                   고를 때만, changes-team 은 --team 일 때)
   --task          풀스크린에서 열 항목 ID 또는 제목 일부 (기본 사이드바 첫 항목)
   --sample-queue  임시 데이터 폴더에 표본 대기열·실행 기록을 넣는다 (위키에는 쓰지 않음)
@@ -960,6 +961,22 @@ async function shootCalendar(full, opts, written) {
 }
 
 /** 설정 칸마다 settings-<칸>.png. --sample-settings 면 메일 받기(비밀번호 초안)·AI 칸은 [연결 시험] 결과까지. [저장]은 누르지 않는다 */
+/** 위키 항해 지도(2026-12-23): 풀스크린 「그래프」(graph.png) · 메뉴 아래 간략판(graph-mini.png) */
+async function shootGraph(full, opts, written) {
+  await full.getByTestId('nav-graph').click();
+  await full.getByTestId('graph-page').waitFor({ state: 'visible', timeout: 15_000 });
+  await full.waitForTimeout(2500);
+  const gp = path.join(opts.out, 'graph.png');
+  await full.screenshot({ path: gp });
+  written.push(['그래프', gp]);
+  const mini = full.getByTestId('graph-mini');
+  if (await mini.count()) {
+    const mp = path.join(opts.out, 'graph-mini.png');
+    await mini.screenshot({ path: mp });
+    written.push(['그래프 간략판', mp]);
+  }
+}
+
 async function shootSettings(full, opts, written, sample) {
   await full.getByTestId('nav-setup').click();
   await full.getByTestId('settings-view').waitFor({ state: 'visible', timeout: 15_000 });
@@ -1005,6 +1022,8 @@ async function main() {
 
   const wiki = prepareWiki(opts.wiki);
   const env = { ...process.env, WIKI_RADAR_WIKI: wiki.root };
+  // 위키 항해 지도의 업무 위키 — 셸에서 주지 않았으면 합성 사본(실제 업무 위키를 읽지 않는다)
+  if (!env.WIKI_RADAR_WORK_WIKI) env.WIKI_RADAR_WORK_WIKI = path.resolve('test/fixtures/graph-work');
   if (opts.today) env.WIKI_RADAR_TODAY = opts.today;
   else delete env.WIKI_RADAR_TODAY;
   // 시험 시계(2.9단계 §7-2)가 셸에 남아 있으면 --today 를 덮고 알림 서비스가 켜져 사진에 알림이 섞인다
@@ -1239,6 +1258,7 @@ async function main() {
       if (wants('search')) searchInfo = await shootSearch(full, opts, written);
       if (wants('settings')) settingsInfo = await shootSettings(full, opts, written, sampleSettings);
       if (wants('calendar')) calendarInfo = await shootCalendar(full, opts, written);
+      if (wants('graph')) await shootGraph(full, opts, written);
     }
 
     console.log(`위키: ${opts.wiki}${wiki.root !== opts.wiki ? ` (임시 복사본 ${wiki.root} 로 띄움)` : ''}`);

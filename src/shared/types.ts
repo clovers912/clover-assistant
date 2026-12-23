@@ -3,6 +3,7 @@
 
 import type { CalendarKind, CalendarRange, CalendarView, MineItem } from './calendar';
 import type { WeeklyHistoryWeek, WeeklyLineRef, WeeklyRecordWeek, WeeklyView } from './weekly';
+import type { GraphData } from './graph';
 import type { DashboardSettings } from './dashboard';
 import type { StudyView } from './study';
 import type { GreetingView } from './greeting';
@@ -1672,6 +1673,8 @@ export interface RadarAPI {
   /** 「기록」 화면(2026-12-15): 뽑은 카드 기록 · 지난 주들의 주간 파일 */
   getTarotLog?(): Promise<TarotLogEntry[]>;
   getWeeklyRecord?(monday: string): Promise<WeeklyRecordWeek[]>;
+  /** 위키 항해 지도(관상용) — 두 볼트의 노트 이름·링크·색 그룹(경로·본문 없음) */
+  getGraph?(): Promise<GraphData>;
   /** 대시보드 조각이 바뀔 때마다(그 조각 이름) */
   onDashboardEvent?(cb: (kind: DashboardEventKind) => void): () => void;
 

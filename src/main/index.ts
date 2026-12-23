@@ -105,6 +105,7 @@ import { launchTool } from './dashboard/tools';
 import { TOOL_EXTS } from '../shared/dashboard';
 import { WeeklyService } from './weekly/service';
 import { makeWeeklyReport } from './weeklyReport/service';
+import { GraphService, workWikiRoot } from './graph/service';
 import { weekOf } from '../shared/weekly';
 import { StudyService } from './study/service';
 import { NewsService, nextNewsHop } from './news/service';
@@ -377,6 +378,8 @@ function start(): void {
         mailKeyOf: (ref) => (MAIL_KEY_RE.test(ref) ? ref : mailbox?.entryOfPath(ref)?.key),
       })
     : null;
+  // 위키 항해 지도(설계 2026-12-23) — 개인 볼트는 지금의 위키 폴더, 업무 위키는 WIKI_RADAR_WORK_WIKI 또는 기본 위치. 읽기만
+  const graphService = new GraphService({ personalRoot: () => config.wikiRoot, workRoot: workWikiRoot(process.env) });
   // ---- 대시보드(포크 — 설계 2026-12-02): 주간 할 일 · 설정 · 스터디 · 인사(날씨) · 뉴스
   const dashboardStore = CALENDAR_ENABLED
     ? new DashboardStore(
@@ -2008,6 +2011,8 @@ function start(): void {
                   const r = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
                   return r.canceled ? null : r.filePaths[0] ?? null;
                 },
+                // 위키 항해 지도(설계 2026-12-23): 업무 위키 · 개인 볼트를 읽기만
+                graph: () => graphService.get(),
                 // 주간보고 초안(설계 2026-12-08): 주간 할 일 · 업무 달력 · 지난 초안 → 엑셀을 만들고 연다
                 report: async (monday) => {
                   const r = await makeWeeklyReport(

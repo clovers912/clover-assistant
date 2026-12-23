@@ -95,6 +95,15 @@ export const IconDot = ({ size = 8, className }: IconProps) => (
 );
 
 /** 오래 열림(보관함) */
+/** 위키 항해 지도 — 접힌 지도 */
+export const IconMap = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" />
+    <path d="M9 3v15" />
+    <path d="M15 6v15" />
+  </Svg>
+);
+
 export const IconArchive = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3" y="4" width="18" height="4" rx="1" />

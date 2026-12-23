@@ -1,0 +1,33 @@
+{
+  "showTags": true,
+  "colorGroups": [
+    {
+      "query": "tag:#모임/과일가게",
+      "color": {
+        "a": 1,
+        "rgb": 14977702
+      }
+    },
+    {
+      "query": "tag:#모임/등산모임",
+      "color": {
+        "a": 1,
+        "rgb": 14266683
+      }
+    },
+    {
+      "query": "tag:#모임/요리교실",
+      "color": {
+        "a": 1,
+        "rgb": 6069850
+      }
+    },
+    {
+      "query": "tag:#모임/독서회",
+      "color": {
+        "a": 1,
+        "rgb": 5220256
+      }
+    }
+  ]
+}

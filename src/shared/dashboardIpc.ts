@@ -32,6 +32,8 @@ export const DASHBOARD_IPC = {
   drawTarot: 'radar:drawTarot',
   getTarotLog: 'radar:getTarotLog',
   getWeeklyRecord: 'radar:getWeeklyRecord',
+  /** 위키 항해 지도(관상용 그래프) — 두 볼트의 노트·링크 */
+  getGraph: 'radar:getGraph',
   /** main → renderer 이벤트 */
   dashboardEvent: 'radar:dashboardEvent',
 } as const;

@@ -8,6 +8,7 @@ import type { CalendarKind, CalendarRange, CalendarView, MineItem } from '../sha
 import { IPC, type IpcReply } from '../shared/ipc';
 import { DASHBOARD_EVENT_KINDS, DASHBOARD_IPC as D, type DashboardEventKind } from '../shared/dashboardIpc';
 import type { WeeklyHistoryWeek, WeeklyLineRef, WeeklyRecordWeek, WeeklyView } from '../shared/weekly';
+import type { GraphData } from '../shared/graph';
 import type { DashboardSettings } from '../shared/dashboard';
 import type { StudyView } from '../shared/study';
 import type { GreetingView } from '../shared/greeting';
@@ -494,6 +495,7 @@ const api: RadarAPI = {
   drawTarot: () => invoke<TarotView>(D.drawTarot),
   getTarotLog: () => invoke<TarotLogEntry[]>(D.getTarotLog),
   getWeeklyRecord: (monday: string) => invoke<WeeklyRecordWeek[]>(D.getWeeklyRecord, monday),
+  getGraph: () => invoke<GraphData>(D.getGraph),
   onDashboardEvent,
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),

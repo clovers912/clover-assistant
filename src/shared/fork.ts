@@ -40,6 +40,12 @@ export const WEEK_BOARD_ENABLED = true;
  */
 export const RECORD_PAGE_ENABLED = true;
 
+/**
+ * 풀스크린 「그래프」 — 위키 항해 지도(설계 2026-12-23): 업무 위키 · 개인 볼트를 대륙·섬·뱃길 지도로. 관상용, 읽기만.
+ * 메뉴 아래 정원 카드 위에 간략판이 함께 뜬다
+ */
+export const GRAPH_PAGE_ENABLED = true;
+
 export const WIKI_MENU_OFF ='위키 반영은 쓰지 않습니다(이 PC 설정)';
 
 /** 반영 대기열에 넣는 main 핸들러의 문지기 */

@@ -17,6 +17,7 @@ import './styles/stage3.css';
 import './styles/calendar.css';
 import './styles/dashboard.css';
 import './styles/tools.css';
+import './styles/graph.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
