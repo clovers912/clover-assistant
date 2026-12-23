@@ -694,6 +694,8 @@
 
 /* ── 「기록」(2026-12-15): 지난 12주 — 새 주가 앞 ── */
 .rec { display: flex; flex-direction: column; gap: 14px; }
+/* 세로 flex 안에서 창이 낮으면 줄어들어 잘린다(overflow:hidden 이라 최소 높이가 0) — 자기 높이를 지킨다 */
+.rec > * { flex: none; }
 .rec-head .detail-title { display: flex; align-items: baseline; gap: 10px; }
 .rec-sum { margin: 0 0 0 auto; font-size: 13px; color: var(--ink-2); }
 .rec-sum b { color: var(--ink); font-size: 15px; }

@@ -1,7 +1,7 @@
 // 위키 항해 지도 — 지도 모형(대륙·건물·깃발·뱃길) · 타임랩스 순서 · 비교 · 꾸밈.
 import { describe, expect, it } from 'vitest';
 import type { GraphData, GraphNode } from '../../src/shared/graph';
-import { LAPSE_MS, buildMap, diffGraph, lapseOrder } from '../../src/renderer/views/full/graph/mapModel';
+import { LAPSE_MS, PERSONAL_CENTER, buildMap, inView, diffGraph, lapseOrder } from '../../src/renderer/views/full/graph/mapModel';
 import { makeDecor } from '../../src/renderer/views/full/graph/decor';
 
 const N = (id: string, over: Partial<GraphNode> = {}): GraphNode => ({ id, label: id, vault: 'work', kind: 'note', group: -1, deg: 0, ...over });
@@ -119,6 +119,53 @@ describe('buildMap', () => {
     const m = buildMap(sample());
     expect(m.simLinks.some(([a, b]) => a[0] !== b[0])).toBe(false);
     for (const v of m.villages) expect(m.homes.has(v.id)).toBe(true);
+  });
+
+  it('업무 위키 개인 쪽 노트·그룹은 개인의 바다 둘레에 모이고, 개인 쪽 대륙은 개인 성과 연보라 뱃길로 이어진다', () => {
+    const d = graph(
+      [
+        N('h1', { group: 0, side: 'personal' }),
+        N('h2', { group: 0, side: 'personal' }),
+        N('w1', { group: 1 }),
+        N('w2', { group: 1 }),
+        N('x1', { side: 'personal' }),
+        N('p1', { vault: 'personal' }),
+        N('p2', { vault: 'personal' }),
+      ],
+      [['h1', 'h2'], ['w1', 'w2'], ['p1', 'p2']],
+      [G('허니'), G('업무')],
+    );
+    const m = buildMap(d);
+    const near = (id: string) => {
+      const h = m.homes.get(id)!.home;
+      return Math.hypot(h.x - PERSONAL_CENTER.x, h.y - PERSONAL_CENTER.y);
+    };
+    expect(m.continents.find((c) => c.name === '허니')!.side).toBe('personal');
+    expect(m.continents.find((c) => c.name === '업무')!.side).toBe('work');
+    expect(near('h1')).toBeLessThan(260);
+    expect(near('x1')).toBeLessThan(260);
+    expect(near('w1')).toBeGreaterThan(300);
+    expect(m.villages.find((v) => v.id === 'x1')!.side).toBe('personal');
+    expect(m.villages.find((v) => v.id === 'w1')!.side).toBe('work');
+    // 개인 성(p1 또는 p2) ↔ 허니 수도만(작은 섬은 석호로 묶는다)
+    const bonds = m.routes.filter((r) => r.bond);
+    const castle = m.villages.find((v) => v.vault === 'personal' && v.kind === 'castle')!.id;
+    const ends = bonds.map((r) => (r.a === castle ? r.b : r.a)).sort();
+    expect(bonds.every((r) => r.a === castle || r.b === castle)).toBe(true);
+    expect(ends).toEqual(['h1']);
+    // 같은 짝에 일반 뱃길이 겹치지 않는다
+    expect(m.routes.filter((r) => !r.bond).some((r) => [r.a, r.b].includes(castle) && (['h1', 'x1'].includes(r.a) || ['h1', 'x1'].includes(r.b)))).toBe(false);
+  });
+});
+
+describe('inView', () => {
+  it('전체는 다, 업무·개인은 그쪽 마을만', () => {
+    expect(inView({ side: 'work' }, 'all')).toBe(true);
+    expect(inView({ side: 'personal' }, 'all')).toBe(true);
+    expect(inView({ side: 'work' }, 'work')).toBe(true);
+    expect(inView({ side: 'personal' }, 'work')).toBe(false);
+    expect(inView({ side: 'personal' }, 'personal')).toBe(true);
+    expect(inView({ side: 'work' }, 'personal')).toBe(false);
   });
 });
 

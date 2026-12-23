@@ -50,7 +50,7 @@ function gooFilter(std: number): string {
 export function landColor(m: MapModel, v: Village): string {
   if (v.continent >= 0) return BIOME[m.continents[v.continent].biome];
   if (v.kind === 'lighthouse') return HUB_LAND;
-  return v.vault === 'personal' ? PERSONAL_LAND : LOOSE_LAND;
+  return v.side === 'personal' ? PERSONAL_LAND : LOOSE_LAND;
 }
 
 /** 땅 원의 지도 반지름 */
@@ -111,6 +111,23 @@ export function bakeLand(target: HTMLCanvasElement, s: BakeScene, cam: Camera, w
     ctx.stroke();
   }
 
+  // 개인 쪽 석호 — 개인 쪽 섬들 아래에 연보라 얕은 물을 넓게 깔아 같은 바다임을 보인다(섬은 따로)
+  const pers = shown.filter((v) => v.side === 'personal');
+  if (pers.length > 0) {
+    ctx.save();
+    ctx.filter = `blur(${s.mini ? 8 : 46}px)`;
+    ctx.fillStyle = 'rgba(214,190,238,.6)';
+    ctx.beginPath();
+    for (const v of pers) {
+      const p = P(s.pos.get(v.id)!);
+      const r = (landRadius(v) + 70) * z * growScale(s.grow(v.id));
+      ctx.moveTo(p.x + r, p.y);
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+
   // 얕은 물(해안 둘레가 밝게)
   ctx.save();
   ctx.filter = `blur(${s.mini ? 3 : 14}px)`;
@@ -132,19 +149,6 @@ export function bakeLand(target: HTMLCanvasElement, s: BakeScene, cam: Camera, w
   }
   ctx.fill();
   ctx.restore();
-
-  // 바다 이름
-  if (!s.mini) {
-    ctx.font = 'italic 15px Pretendard, "Malgun Gothic", sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,.75)';
-    ctx.textAlign = 'center';
-    const a = P({ x: -120, y: 260 });
-    ctx.fillText('업무의 바다', a.x, a.y);
-    if (s.model.villages.some((v) => v.vault === 'personal')) {
-      const b = P({ x: PERSONAL_CENTER.x, y: PERSONAL_CENTER.y - 160 });
-      ctx.fillText('개인의 바다', b.x, b.y);
-    }
-  }
 
   // 땅 — 모래 원 → 땅 원을 따로 그린 뒤 goo 필터로 녹여 붙인다
   if (!landLayer) landLayer = document.createElement('canvas');
@@ -197,6 +201,20 @@ export function bakeLand(target: HTMLCanvasElement, s: BakeScene, cam: Camera, w
 
   // 움직이지 않는 것(뱃길 선 · 마을 · 깃발 · 리본 · 꾸밈 섬 야자수)
   drawStatic(ctx, { model: s.model, pos: s.pos, islets: s.decor.islets, grow: s.grow, flagShown: s.flagShown, showIslets: s.showIslets, mini: s.mini }, P, z);
+
+  // 바다 이름(섬에 가리지 않게 맨 마지막)
+  if (!s.mini) {
+    ctx.font = 'italic 15px Pretendard, "Malgun Gothic", sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.textAlign = 'center';
+    const a = P({ x: -120, y: 260 });
+    if (shown.some((v) => v.side === 'work')) ctx.fillText('업무의 바다', a.x, a.y);
+    if (shown.some((v) => v.side === 'personal')) {
+      const b = P({ x: PERSONAL_CENTER.x, y: PERSONAL_CENTER.y + 320 });
+      ctx.fillStyle = 'rgba(140,92,180,.8)';
+      ctx.fillText('개인의 바다', b.x, b.y);
+    }
+  }
 }
 
 const growScale = (a: number): number => 0.25 + 0.75 * a;

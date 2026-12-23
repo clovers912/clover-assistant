@@ -3,6 +3,13 @@
 import type { GraphData, GraphNode, GraphVault } from '../../../../shared/graph';
 import { hash01 } from './hash';
 
+export type Side = 'work' | 'personal';
+
+/** 지도 보기 — 전체 · 업무만 · 개인만 */
+export type MapView = 'all' | Side;
+
+export const inView = (v: { side: Side }, view: MapView): boolean => view === 'all' || v.side === view;
+
 export type BuildingKind = 'castle' | 'theme' | 'hut' | 'lighthouse' | 'cottage' | 'palm' | 'mushroom';
 
 export interface Continent {
@@ -10,6 +17,8 @@ export interface Continent {
   name: string;
   color: string;
   vault: GraphVault;
+  /** 지도에서 어느 바다 쪽인가 — 멤버 과반이 개인 쪽이면 personal */
+  side: Side;
   /** 0..7 — 그 볼트의 그룹 순서 % 8 */
   biome: number;
   capital: string | null;
@@ -21,6 +30,7 @@ export interface Village {
   id: string;
   label: string;
   vault: GraphVault;
+  side: Side;
   /** continents 인덱스, -1 = 대륙 밖 */
   continent: number;
   kind: BuildingKind;
@@ -38,6 +48,8 @@ export interface Flag {
 export interface Route {
   a: string;
   b: string;
+  /** 개인 쪽 섬 ↔ 개인 성(링크가 아니라 같은 편 표시, 연보라) */
+  bond?: true;
 }
 
 export interface HomeSpec {
@@ -61,8 +73,11 @@ export interface MapModel {
 export const LAPSE_MS = 30000;
 export const LIGHTHOUSE_COUNT = 3;
 /** 개인의 바다 가운데(업무 대륙 타원 동쪽) */
-export const PERSONAL_CENTER = { x: 560, y: 40 };
+export const PERSONAL_CENTER = { x: 660, y: 40 };
 const ELLIPSE = { rx: 300, ry: 210 };
+
+/** 개인 쪽인가 — 개인 볼트 노트 또는 업무 위키 「개인」 폴더 노트 */
+const isPersonal = (n: GraphNode): boolean => n.vault === 'personal' || n.side === 'personal';
 
 const rank = (a: GraphNode, b: GraphNode): number => b.deg - a.deg || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 export const nodeRadius = (deg: number): number => 6 + Math.sqrt(deg) * 3.2;
@@ -80,10 +95,11 @@ export function buildMap(d: GraphData): MapModel {
     const members = notes.filter((n) => n.group === gi).sort(rank);
     if (members.length === 0) return;
     contOfGroup.set(gi, continents.length);
-    continents.push({ group: gi, name: g.name, color: g.color, vault: g.vault, biome: order % 8, capital: members[0].id, members: members.map((m) => m.id), home: { x: 0, y: 0 } });
+    const side: Side = members.filter(isPersonal).length * 2 > members.length ? 'personal' : 'work';
+    continents.push({ group: gi, name: g.name, color: g.color, vault: g.vault, side, biome: order % 8, capital: members[0].id, members: members.map((m) => m.id), home: { x: 0, y: 0 } });
   });
-  const workConts = continents.filter((c) => c.vault === 'work');
-  const persConts = continents.filter((c) => c.vault === 'personal');
+  const workConts = continents.filter((c) => c.side === 'work');
+  const persConts = continents.filter((c) => c.side === 'personal');
   workConts.forEach((c, i) => {
     const a = (i / Math.max(1, workConts.length)) * Math.PI * 2;
     c.home = { x: Math.cos(a) * ELLIPSE.rx, y: Math.sin(a) * ELLIPSE.ry };
@@ -94,7 +110,7 @@ export function buildMap(d: GraphData): MapModel {
   });
 
   const contOf = (n: GraphNode): number => (n.group >= 0 ? contOfGroup.get(n.group) ?? -1 : -1);
-  const looseWork = notes.filter((n) => n.vault === 'work' && contOf(n) < 0).sort(rank);
+  const looseWork = notes.filter((n) => n.vault === 'work' && !isPersonal(n) && contOf(n) < 0).sort(rank);
   const loosePers = notes.filter((n) => n.vault === 'personal' && contOf(n) < 0).sort(rank);
   const lighthouse = new Set(looseWork.slice(0, LIGHTHOUSE_COUNT).map((n) => n.id));
   const persCastle = loosePers[0]?.id;
@@ -111,6 +127,12 @@ export function buildMap(d: GraphData): MapModel {
       const c = continents[ci];
       kind = c.capital === n.id ? 'castle' : n.deg >= 3 ? 'theme' : 'hut';
       spec = { home: c.home, pull: 0.06, r, cluster: `c${ci}` };
+    } else if (n.vault === 'work' && n.side === 'personal') {
+      // 업무 위키 「개인」 폴더의 섬 — 개인의 바다 둘레
+      kind = n.deg >= 3 ? 'cottage' : 'palm';
+      const a = hash01(n.id) * Math.PI * 2;
+      const rr = 110 + hash01(`${n.id}r`) * 120;
+      spec = { home: { x: PERSONAL_CENTER.x + Math.cos(a) * rr, y: PERSONAL_CENTER.y + Math.sin(a) * rr * 0.8 }, pull: 0.03, r, cluster: `i:${n.id}` };
     } else if (n.vault === 'work') {
       if (lighthouse.has(n.id)) {
         kind = 'lighthouse';
@@ -125,7 +147,8 @@ export function buildMap(d: GraphData): MapModel {
       kind = n.id === persCastle ? 'castle' : 'mushroom';
       spec = { home: PERSONAL_CENTER, pull: 0.02, r, cluster: 'p' };
     }
-    villages.push({ id: n.id, label: n.label, vault: n.vault, continent: ci, kind, deg: n.deg, born: n.born });
+    const side: Side = ci >= 0 ? continents[ci].side : isPersonal(n) ? 'personal' : 'work';
+    villages.push({ id: n.id, label: n.label, vault: n.vault, side, continent: ci, kind, deg: n.deg, born: n.born });
     homes.set(n.id, spec);
     cluster.set(n.id, spec.cluster);
   }
@@ -172,6 +195,19 @@ export function buildMap(d: GraphData): MapModel {
       if (!best || degOf(other) > degOf(best) || (degOf(other) === degOf(best) && other < best)) best = other;
     }
     if (best) addRoute(v.id, best);
+  }
+  // 같은 편 뱃길 — 개인 쪽 대륙 수도마다 개인 성으로 한 줄(작은 섬까지 이으면 어지럽다 — 섬은 석호로 묶는다)
+  const hub = persCastle ?? persConts[0]?.capital ?? null;
+  if (hub) {
+    const ends = persConts.map((c) => c.capital).filter((id): id is string => !!id);
+    for (const id of [...new Set(ends)].sort()) {
+      if (id === hub) continue;
+      const k = id < hub ? `${id}|${hub}` : `${hub}|${id}`;
+      const i = routes.findIndex((r) => `${r.a}|${r.b}` === k);
+      if (i >= 0) routes.splice(i, 1);
+      seenPair.add(k);
+      routes.push(id < hub ? { a: id, b: hub, bond: true } : { a: hub, b: id, bond: true });
+    }
   }
 
   // 깃발 — 태그를 단 노트가 가장 많은 대륙

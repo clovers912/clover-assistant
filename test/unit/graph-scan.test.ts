@@ -98,6 +98,18 @@ describe('buildGraph', () => {
     expect(g.links).toEqual([[noteId('work', 'a.md'), noteId('work', 'dir/b.md')].sort()]);
   });
 
+  it('업무 위키의 맨 위 「개인」 폴더 노트는 개인 쪽(side) 표시', () => {
+    const g = buildGraph([
+      { vault: 'work', notes: [sn('개인/x.md'), sn('업무/y.md'), sn('개인노트.md')], rules: [] },
+      { vault: 'personal', notes: [sn('개인/z.md')], rules: [] },
+    ]);
+    const side = (lb: string) => g.nodes.find((n) => n.label === lb)!.side;
+    expect(side('x')).toBe('personal');
+    expect(side('y')).toBeUndefined();
+    expect(side('개인노트')).toBeUndefined();
+    expect(side('z')).toBeUndefined();
+  });
+
   it('차수·태그 노드·링크 정렬', () => {
     const g = buildGraph([
       { vault: 'work', notes: [sn('a.md', { links: ['b.md'], tags: ['t'] }), sn('b.md', { links: ['a.md'], tags: ['T'] })], rules: [] },

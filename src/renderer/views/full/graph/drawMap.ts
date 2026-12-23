@@ -115,6 +115,9 @@ export function drawStatic(ctx: CanvasRenderingContext2D, s: StaticScene, P: (p:
     const a = P(pa);
     const b = P(pb);
     const { mx, my } = routeCurve(a, b);
+    // 같은 편 뱃길(개인 쪽)은 연보라로 조금 굵게
+    ctx.strokeStyle = r.bond ? 'rgba(178,128,214,.85)' : 'rgba(255,255,255,.6)';
+    ctx.lineWidth = (s.mini ? 0.6 : 1.8) * (r.bond ? 1.3 : 1);
     ctx.globalAlpha = al;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
@@ -140,7 +143,7 @@ export function drawStatic(ctx: CanvasRenderingContext2D, s: StaticScene, P: (p:
     if (!s.flagShown(f)) continue;
     const c = m.continents[f.continent];
     const cp = c?.capital ? s.pos.get(c.capital) : undefined;
-    if (!cp) continue;
+    if (!cp || s.grow(c.capital!) <= 0) continue;
     const i = flagIdx.get(f.continent) ?? 0;
     flagIdx.set(f.continent, i + 1);
     const p = P(flagSpot(cp, i));

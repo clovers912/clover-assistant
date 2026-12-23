@@ -48,6 +48,11 @@
   box-shadow: 0 1px 3px rgba(90, 70, 40, 0.15);
 }
 .graph-btn:hover { background: #fff8e8; }
+/* 보기 — 세 단추를 한 덩어리로 */
+.graph-views { display: flex; margin-right: 6px; }
+.graph-views .graph-btn { border-radius: 0; margin-left: -1px; }
+.graph-views .graph-btn:first-child { border-radius: 999px 0 0 999px; margin-left: 0; }
+.graph-views .graph-btn:last-child { border-radius: 0 999px 999px 0; }
 .graph-btn[aria-pressed='true'] { background: #f6e3b8; }
 
 .graph-lapse-date {

@@ -7,7 +7,7 @@ import { bakeMargin, fit, toScreen, toWorld, zoomAt, type Bounds, type Camera } 
 import { BOATS, drawImg, routeCurve } from './drawMap';
 import { hash01, mulberry32 } from './hash';
 import * as art from './mapArt';
-import { LAPSE_MS, lapseOrder, type Flag, type Village } from './mapModel';
+import { LAPSE_MS, inView, lapseOrder, type Flag, type MapView, type Village } from './mapModel';
 import { FADE_MS, RISE_MS, sceneStore, type Scene } from './sceneStore';
 
 export interface MapCanvasProps {
@@ -20,6 +20,8 @@ export interface MapCanvasProps {
   onLapseDate?: (date: string) => void;
   /** 바뀌면 처음 위치로 */
   resetSignal?: number;
+  /** 보기(메인만) — 고른 쪽 마을만 그리고 화면을 그쪽에 맞춘다. 기본 전체 */
+  view?: MapView;
 }
 
 const MINI_FRAME_MS = 50;
@@ -102,7 +104,7 @@ function drawFrame(cv: HTMLCanvasElement, w: number, h: number, dpr: number): bo
   return im !== null;
 }
 
-function boundsOf(s: Scene): Bounds {
+function boundsOf(s: Scene, keep: (id: string) => boolean, all: boolean): Bounds {
   const b: Bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
   const add = (p: P2, r: number): void => {
     b.minX = Math.min(b.minX, p.x - r);
@@ -110,8 +112,8 @@ function boundsOf(s: Scene): Bounds {
     b.maxX = Math.max(b.maxX, p.x + r);
     b.maxY = Math.max(b.maxY, p.y + r);
   };
-  for (const n of s.sim.nodes.values()) add(n, 30);
-  for (const it of s.decor.islets) add(it, it.r * 2);
+  for (const n of s.sim.nodes.values()) if (keep(n.id)) add(n, 30);
+  if (all) for (const it of s.decor.islets) add(it, it.r * 2);
   if (!Number.isFinite(b.minX)) return { minX: -400, minY: -300, maxX: 400, maxY: 300 };
   return b;
 }
@@ -159,6 +161,9 @@ export function MapCanvas(props: MapCanvasProps): ReactElement {
     let lastDate = '';
     let lapseEnded = false;
     let frameDone = '';
+    let lastView: MapView = 'all';
+    let sideScene: Scene | null = null;
+    let sideOf = new Map<string, Village>();
 
     const resize = (): void => {
       const r = wrap.getBoundingClientRect();
@@ -235,8 +240,22 @@ export function MapCanvas(props: MapCanvasProps): ReactElement {
         s.sim.step();
         store.bump();
       }
+      // 보기(전체·업무·개인) — 바뀌면 그쪽에 맞춰 다시 굽는다
+      const view: MapView = mini ? 'all' : propsRef.current.view ?? 'all';
+      if (view !== lastView) {
+        lastView = view;
+        fitReq.current = true;
+      }
+      if (sideScene !== s) {
+        sideScene = s;
+        sideOf = new Map(villagesOf(s).map((v) => [v.id, v]));
+      }
+      const keep = (id: string): boolean => {
+        const v = sideOf.get(id);
+        return !v || inView(v, view);
+      };
       if (fitReq.current || !camRef.current) {
-        camRef.current = fit(boundsOf(s), w, h, mini ? 4 : 40, !mini);
+        camRef.current = fit(boundsOf(s, keep, view === 'all'), w, h, mini ? 4 : 40, !mini);
         fitReq.current = false;
         dirty = true;
       }
@@ -244,7 +263,8 @@ export function MapCanvas(props: MapCanvasProps): ReactElement {
       const L = lapseNow(s, t);
       const animating = L !== null || s.born.size > 0 || s.fading.size > 0;
       for (const [id, b] of s.born) if (t - b > RISE_MS) s.born.delete(id);
-      const grow = growOf(s, t, L);
+      const grow0 = growOf(s, t, L);
+      const grow = (id: string): number => (keep(id) ? grow0(id) : 0);
       const pos = new Map<string, P2>();
       for (const n of s.sim.nodes.values()) pos.set(n.id, n);
 
@@ -257,7 +277,7 @@ export function MapCanvas(props: MapCanvasProps): ReactElement {
         const vis = villagesOf(s);
         const flagShown = (f: Flag): boolean => !L || (f.born === undefined ? L.elapsed >= LAPSE_MS : f.born <= L.bornUpTo);
         const sprites = art.spritesLoaded();
-        bakeLand(base, { model: { ...s.model, villages: vis }, pos, decor: s.decor, grow, showIslets: !L || L.elapsed >= LAPSE_MS / 2, mini, flagShown }, cam, w, h, margin, dpr);
+        bakeLand(base, { model: { ...s.model, villages: vis }, pos, decor: s.decor, grow, showIslets: view === 'all' && (!L || L.elapsed >= LAPSE_MS / 2), mini, flagShown }, cam, w, h, margin, dpr);
         base.style.width = `${w + margin * 2}px`;
         base.style.height = `${h + margin * 2}px`;
         base.style.left = `${-margin}px`;
@@ -284,20 +304,26 @@ export function MapCanvas(props: MapCanvasProps): ReactElement {
       const z = cam.z;
       const m = s.model;
 
+      // 간략판은 그림이 작아 움직임이 잘 안 보이므로 배를 두 배 빠르게, 작게
+      const boatSpeed = mini ? 2 : 1;
+      const boatScale = mini ? 0.45 : Math.min(1.4, z + 0.2);
+
       // 잔물결
-      if (!mini) {
+      {
         const wave = waveBitmap(dpr);
-        for (let i = 0; i < 70; i++) {
+        const count = mini ? 22 : 70;
+        const ww = mini ? 8 : 16;
+        for (let i = 0; i < count; i++) {
           const px = (i * 97.3) % w;
-          const py = ((i * 57.7) % h) + Math.sin(t * 0.0006 + i) * 4;
+          const py = ((i * 57.7) % h) + Math.sin(t * 0.0006 + i) * (mini ? 2 : 4);
           ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(t * 0.0012 + i));
-          ctx.drawImage(wave, px - 1, py - 6, 16, 8);
+          ctx.drawImage(wave, px - 1, py - ww * 0.375, ww, ww / 2);
         }
         ctx.globalAlpha = 1;
       }
 
       // 뱃길 위 왕복 배(선은 구웠다)
-      if (!mini) {
+      {
         for (const r of m.routes) {
           const pa = pos.get(r.a);
           const pb = pos.get(r.b);
@@ -306,32 +332,32 @@ export function MapCanvas(props: MapCanvasProps): ReactElement {
           const b = P(pb);
           const { mx, my } = routeCurve(a, b);
           const seed = hash01(`${r.a}|${r.b}`);
-          const ph = (seed + t * (0.00004 + seed * 0.00003)) % 1;
+          const ph = (seed + t * boatSpeed * (0.00004 + seed * 0.00003)) % 1;
           const u = 0.5 - 0.5 * Math.cos(ph * TAU);
           const back = ph > 0.5;
           const iu = 1 - u;
           const bx = iu * iu * a.x + 2 * iu * u * mx + u * u * b.x;
-          const by = iu * iu * a.y + 2 * iu * u * my + u * u * b.y + Math.sin(t * 0.003 + seed * 9) * 1.5;
+          const by = iu * iu * a.y + 2 * iu * u * my + u * u * b.y + Math.sin(t * 0.003 + seed * 9) * (mini ? 0.6 : 1.5);
           ctx.save();
           ctx.translate(bx, by);
           if (b.x < a.x !== back) ctx.scale(-1, 1);
-          drawImg(ctx, BOATS[Math.floor(seed * 3)], 0, 0, 20 * Math.min(1.4, z + 0.2));
+          drawImg(ctx, BOATS[Math.floor(seed * 3)], 0, 0, 20 * boatScale);
           ctx.restore();
         }
       }
 
       // 떠도는 배(꾸밈 섬 사이)
-      const showIslets = !L || L.elapsed >= LAPSE_MS / 2;
-      if (showIslets && !mini) {
+      const showIslets = view === 'all' && (!L || L.elapsed >= LAPSE_MS / 2);
+      if (showIslets) {
         s.decor.boats.forEach((bt, i) => {
           const A = P(s.decor.islets[bt.from]);
           const B = P(s.decor.islets[bt.to]);
-          const ph = (bt.phase + t / bt.speed / 2) % 1;
+          const ph = (bt.phase + (t * boatSpeed) / bt.speed / 2) % 1;
           const u = 0.5 - 0.5 * Math.cos(ph * TAU);
           const back = ph > 0.5;
           const bx = A.x + (B.x - A.x) * u;
-          const by = A.y + (B.y - A.y) * u + Math.sin(t * 0.003 + i) * 1.5;
-          const sz = (bt.type === 1 ? 24 : 18) * Math.min(1.4, z + 0.2);
+          const by = A.y + (B.y - A.y) * u + Math.sin(t * 0.003 + i) * (mini ? 0.6 : 1.5);
+          const sz = (bt.type === 1 ? 24 : 18) * boatScale;
           const dir = back ? -1 : 1;
           ctx.strokeStyle = 'rgba(255,255,255,.5)';
           ctx.lineWidth = 1;
@@ -409,7 +435,7 @@ export function MapCanvas(props: MapCanvasProps): ReactElement {
       let bd = 18;
       for (const v of s.model.villages) {
         const n = s.sim.nodes.get(v.id);
-        if (!n) continue;
+        if (!n || !inView(v, lastView)) continue;
         const q = toScreen(cam, n, w, h);
         const d = Math.hypot(q.x - p.x, q.y - 8 - p.y);
         if (d < bd) {

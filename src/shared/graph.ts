@@ -23,7 +23,12 @@ export interface GraphNode {
   deg: number;
   /** 만든 시각(ms) — 파일 생성 시각, 없으면 수정 시각. 태그는 없음 */
   born?: number;
+  /** 업무 위키의 맨 위 「개인」 폴더 노트 — 지도에서 개인의 바다 쪽에 둔다 */
+  side?: 'personal';
 }
+
+/** 업무 위키에서 개인 쪽으로 보는 맨 위 폴더 이름 */
+export const PERSONAL_FOLDER = '개인';
 
 export interface GraphData {
   groups: GraphGroup[];

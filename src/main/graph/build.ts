@@ -1,7 +1,7 @@
 // 두 볼트의 노트 → GraphData. 경로·본문은 싣지 않는다(id 는 경로 해시, label 은 파일 이름).
 // electron 을 import 하지 않는 순수 모듈.
 import { createHash } from 'node:crypto';
-import { GRAPH_LINKS_MAX, GRAPH_NOTES_MAX, type GraphData, type GraphGroup, type GraphNode, type GraphVault } from '../../shared/graph';
+import { GRAPH_LINKS_MAX, GRAPH_NOTES_MAX, PERSONAL_FOLDER, type GraphData, type GraphGroup, type GraphNode, type GraphVault } from '../../shared/graph';
 import type { ColorGroupRule } from './colorGroups';
 import type { ScannedNote } from './scan';
 
@@ -31,7 +31,8 @@ export function buildGraph(vaults: { vault: GraphVault; notes: ScannedNote[]; ru
     for (const n of v.notes) {
       const id = ids.get(n.path)!;
       const g = v.rules.findIndex((r) => r.match(n));
-      nodes.push({ id, label: n.name, vault: v.vault, kind: 'note', group: g < 0 ? -1 : offset + g, deg: 0, born: n.born });
+      const side = v.vault === 'work' && n.path.split('/')[0] === PERSONAL_FOLDER ? { side: 'personal' as const } : {};
+      nodes.push({ id, label: n.name, vault: v.vault, kind: 'note', group: g < 0 ? -1 : offset + g, deg: 0, born: n.born, ...side });
       for (const target of n.links) {
         const tid = ids.get(target);
         if (!tid || tid === id) continue;
