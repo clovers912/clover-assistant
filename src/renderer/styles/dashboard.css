@@ -765,6 +765,73 @@
   box-shadow: 0 2px 0 #b98450;
 }
 .farm-plot.is-selected .farm-plot-btn { background: #ffe08a; }
+/* 밭의 계절(2026-12-24 소유자 「월별 밭마다 계절성 · 12월은 눈이랑 크리스마스 트리」) — 장식 층은 누를 수 없다 */
+.farm-plot.is-spring { background: radial-gradient(circle at 30% 40%, rgba(251, 198, 216, 0.55) 0 2px, transparent 3px) 0 0 / 38px 31px, repeating-linear-gradient(0deg, #a87652 0 3px, #9a6a47 3px 44px); }
+.farm-plot.is-summer { background: repeating-linear-gradient(0deg, #9c6b45 0 3px, #8e5f3d 3px 44px); border-color: #b9c96a; box-shadow: 0 3px 0 #8fa14a, 0 6px 14px rgba(90, 60, 30, 0.18); }
+.farm-plot.is-autumn { border-color: #d98a4a; box-shadow: 0 3px 0 #b4672f, 0 6px 14px rgba(90, 60, 30, 0.18); }
+.farm-plot.is-winter {
+  background:
+    radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.75) 0 2px, transparent 3px) 0 0 / 41px 33px,
+    radial-gradient(circle at 70% 20%, rgba(255, 255, 255, 0.5) 0 1.2px, transparent 2px) 7px 11px / 29px 23px,
+    linear-gradient(transparent calc(100% - 16px), rgba(255, 255, 255, 0.85) calc(100% - 10px)),
+    repeating-linear-gradient(0deg, #b9a08c 0 3px, #a58a74 3px 44px);
+  border-color: #d9c2a6;
+}
+.farm-plot.is-selected { border-color: #f2c14e; box-shadow: 0 3px 0 #d8a33b, 0 0 0 4px rgba(242, 193, 78, 0.35), 0 8px 18px rgba(90, 60, 30, 0.2); }
+.farm-season { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.season-sky { position: absolute; inset: -5px; overflow: hidden; border-radius: 14px; }
+.season-fall { position: absolute; top: -14px; display: block; animation: season-fall linear infinite; }
+.is-winter .season-fall { animation-name: season-snow; }
+@keyframes season-fall {
+  0% { top: -14px; transform: translateX(0) rotate(0); opacity: 0; }
+  10% { opacity: 1; }
+  50% { transform: translateX(14px) rotate(160deg); }
+  90% { opacity: 1; }
+  100% { top: 100%; transform: translateX(-6px) rotate(320deg); opacity: 0; }
+}
+@keyframes season-snow {
+  0% { top: -14px; transform: translateX(0); opacity: 0; }
+  10% { opacity: 0.95; }
+  50% { transform: translateX(8px); }
+  90% { opacity: 0.95; }
+  100% { top: 100%; transform: translateX(-4px); opacity: 0; }
+}
+.season-corner { position: absolute; top: -6px; right: -4px; }
+.season-whale { position: absolute; top: -58px; right: 2px; filter: drop-shadow(0 2px 2px rgba(30, 60, 90, 0.25)); }
+.season-spray path { stroke-dasharray: 3 4; animation: season-spray 0.7s linear infinite; }
+@keyframes season-spray { to { stroke-dashoffset: -14; } }
+.season-drop { animation: season-drop 1.2s ease-in infinite; }
+@keyframes season-drop { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+.season-pool { transform-origin: 52px 74px; animation: season-ripple 2.4s ease-in-out infinite; }
+@keyframes season-ripple { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04, 1.12); } }
+.season-butterfly { position: absolute; display: block; animation: season-flutter 7s ease-in-out infinite; }
+.season-butterfly-0 { left: 34%; top: 20%; }
+.season-butterfly-1 { left: 70%; top: 55%; animation-delay: -3.5s; animation-duration: 9s; }
+.season-wing { transform-origin: 8px 6px; animation: season-flap 0.35s ease-in-out infinite alternate; }
+@keyframes season-flutter { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(22px, -10px); } 50% { transform: translate(40px, 4px); } 75% { transform: translate(14px, 12px); } }
+@keyframes season-flap { to { transform: scaleX(0.35); } }
+.season-ground { position: absolute; left: 0; right: 0; bottom: -10px; height: 14px; }
+.season-ground > i { position: absolute; bottom: 0; display: block; }
+.season-snowcap {
+  position: absolute;
+  left: -7px;
+  right: -7px;
+  top: -9px;
+  height: 11px;
+  background: radial-gradient(circle at 8px 9px, #fff 0 8px, transparent 8.5px) 0 0 / 16px 11px repeat-x;
+  filter: drop-shadow(0 1px 0 #c9d8e6);
+}
+.season-xmas { position: absolute; top: -52px; right: 6px; filter: drop-shadow(0 2px 2px rgba(60, 40, 20, 0.25)); }
+.season-star { animation: season-twinkle 2.4s ease-in-out infinite; transform-origin: 24px 9px; }
+.season-bauble { animation: season-glow 1.8s ease-in-out infinite; }
+@keyframes season-twinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); filter: brightness(1.15); } }
+@keyframes season-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.farm:has(.is-xmas, .is-summer) { padding-top: 64px; }
+.farm-plot-name { z-index: 2; }
+@media (prefers-reduced-motion: reduce) {
+  .farm-season *, .farm-season { animation: none !important; }
+  .season-fall { display: none; }
+}
 .farm-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .farm-row { display: flex; align-items: center; gap: 6px; min-height: 42px; }
 .farm-sign {

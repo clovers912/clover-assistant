@@ -35,12 +35,23 @@ export interface FarmRow {
   /** 다 끝낸 주(네잎 팻말) */
   four: boolean;
 }
+export type FarmSeason = 'spring' | 'summer' | 'autumn' | 'winter';
 export interface FarmMonth {
   /** 'YYYY-MM' */
   key: string;
   /** '12월' */
   label: string;
   rows: FarmRow[];
+  /** 밭 꾸밈의 계절(소유자 2026-12-24) */
+  season: FarmSeason;
+  /** 12월 밭 — 눈 위에 크리스마스 트리 */
+  xmas: boolean;
+}
+
+/** 'YYYY-MM' → 계절. 3~5 봄 · 6~8 여름 · 9~11 가을 · 12~2 겨울 */
+export function seasonOf(key: string): FarmSeason {
+  const m = Number(key.slice(5, 7));
+  return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
 }
 
 const DAY = 86_400_000;
@@ -72,7 +83,7 @@ export function farmMonths(weeks: readonly WeeklyRecordWeek[]): FarmMonth[] {
     const key = `${year}-${String(month).padStart(2, '0')}`;
     let bucket = byKey.get(key);
     if (!bucket) {
-      bucket = { key, label: `${month}월`, rows: [] };
+      bucket = { key, label: `${month}월`, rows: [], season: seasonOf(key), xmas: month === 12 };
       byKey.set(key, bucket);
     }
     const all: FarmPlant[] = [...w.done.map((text) => ({ text, ripe: true })), ...w.left.map((text) => ({ text, ripe: false }))];

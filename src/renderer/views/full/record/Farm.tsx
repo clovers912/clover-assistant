@@ -10,6 +10,7 @@ import { cls } from '../../../lib/cls';
 import tigerPng from '../../../assets/tiger.png';
 import { CloverLeaves } from '../../../components/CloverLeaves';
 import { CropArt, WateringCan } from './CropArt';
+import { SeasonArt } from './SeasonArt';
 import { TIGER_FACE_NAMES, Tiger3D, tigerFacesPng } from './Tiger3D';
 
 const TIGER = 44;
@@ -275,7 +276,7 @@ export function Farm({
         {months.map((m) => (
           <section
             key={m.key}
-            className={cls('farm-plot', selected === m.key && 'is-selected')}
+            className={cls('farm-plot', `is-${m.season}`, m.xmas && 'is-xmas', selected === m.key && 'is-selected')}
             data-testid="farm-month"
             data-key={m.key}
             aria-label={`${m.label} 밭`}
@@ -285,6 +286,7 @@ export function Farm({
               onSelect(m.key);
             }}
           >
+            <SeasonArt season={m.season} xmas={m.xmas} />
             <h3 className="farm-plot-name">
               <button type="button" className="farm-plot-btn" data-testid="farm-month-pick" aria-pressed={selected === m.key} onClick={() => onSelect(m.key)}>
                 {m.label}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FARM_CROPS, FARM_ROW_MAX, cropOf, farmMonths } from '../../src/shared/farm';
+import { FARM_CROPS, FARM_ROW_MAX, cropOf, farmMonths, seasonOf } from '../../src/shared/farm';
 import { shiftWeek, weekOf, type WeeklyRecordWeek } from '../../src/shared/weekly';
 
 function wk(monday: string, done: string[], left: string[] = [], carried = 0): WeeklyRecordWeek {
@@ -51,5 +51,22 @@ describe('밭(기록 2026-12-16)', () => {
       expect(c).not.toBe(prev);
       prev = c;
     }
+  });
+});
+
+describe('밭의 계절(소유자 2026-12-24 「월별 밭마다 계절성」)', () => {
+  it('3~5월 봄 · 6~8월 여름 · 9~11월 가을 · 12~2월 겨울', () => {
+    expect(['2026-03', '2026-05'].map(seasonOf)).toEqual(['spring', 'spring']);
+    expect(['2026-06', '2026-08'].map(seasonOf)).toEqual(['summer', 'summer']);
+    expect(['2026-09', '2026-11'].map(seasonOf)).toEqual(['autumn', 'autumn']);
+    expect(['2026-12', '2027-01', '2027-02'].map(seasonOf)).toEqual(['winter', 'winter', 'winter']);
+  });
+  it('밭마다 계절이 붙고, 크리스마스 트리는 12월 밭에만', () => {
+    const m = farmMonths([wk('2026-11-23', ['a']), wk('2026-12-07', ['b']), wk('2027-01-11', ['c'])]);
+    expect(m.map((x) => [x.key, x.season, x.xmas])).toEqual([
+      ['2026-11', 'autumn', false],
+      ['2026-12', 'winter', true],
+      ['2027-01', 'winter', false],
+    ]);
   });
 });
